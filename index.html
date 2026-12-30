@@ -32,14 +32,62 @@ nav button,nav button[aria-pressed=true]{flex:none;border:0;border-bottom:2px so
 nav button[aria-pressed=true]{border-color:var(--acc);color:var(--fg)}
 a{text-underline-offset:3px}.c a{font-size:.85rem}
 img.p{object-fit:cover}a.c span{min-width:0}
+.s{background:none;border:1px solid var(--line);border-radius:4px;color:var(--fg);font:inherit;font-size:.85rem;padding:6px 10px;margin:6px 8px 0 0}
 </style></head><body><main>
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v7</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v8</div>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
-const OST={44511:['edge of chainsaw','the door','nail-biter','special division 4','looking for something','chainsaw attacks!','the devil appears','destroy them all','good night, boy','sweet dreams',"that’s a dream come true"]};
+const SB_URL='', SB_KEY='';
+const player=new Audio();
+const jsonp=u=>new Promise((ok,no)=>{const n='cb'+Math.random().toString(36).slice(2),s=document.createElement('script');const end=()=>{clearTimeout(tm);s.remove();window[n]=()=>{}};const fail=()=>{end();no(Error('iTunes не ответил'))};const tm=setTimeout(fail,10000);window[n]=d=>{end();ok(d)};s.onerror=fail;s.src=u+'&callback='+n;document.head.append(s)});
+const flat=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+async function tracks(a){
+  const names=[a.name,...(a.english||[]),...(a.japanese||[])].filter(Boolean), ids=new Set();
+  for(const nm of names.slice(0,3)){
+    const r=await jsonp(`https://itunes.apple.com/search?entity=album&limit=30&country=US&term=${encodeURIComponent(nm)}`);
+    r.results.filter(x=>/soundtrack|\bost\b|サウンドトラック/i.test(x.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(x.collectionName+x.artistName)&&names.some(k=>flat(x.collectionName).includes(flat(k)))).forEach(x=>ids.add(x.collectionId));
+  }
+  if(!ids.size)return [];
+  const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=US&id=${[...ids].slice(0,8).join(',')}`);
+  return r.results.filter(x=>x.wrapperType==='track');
+}
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
+const sb=async(path,opt={})=>{const r=await fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,'Content-Type':'application/json'}});if(!r.ok)throw Error('база отметок: код '+r.status);return opt.method?null:r.json()};
+async function ost(a,box){
+  box.innerHTML='<p><small>Ищу саундтрек…</small></p>';
+  try{
+    const list=await tracks(a), mine=load('m'+a.id);
+    let marks=mine, warn='';
+    if(SB_URL) marks=await sb(`ost_marks?anime=eq.${a.id}&select=track,ep`).catch(e=>{warn=e.message;return mine});
+    if(!box.isConnected)return;
+    const draw=()=>{
+      const of=t=>marks.filter(m=>m.track==t.trackId);
+      const sorted=[...list].sort((x,y)=>of(y).length-of(x).length);
+      box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(SB_URL?'':'<p><small>Отметки пока сохраняются только на этом устройстве.</small></p>')+(sorted.map(t=>{
+        const c={};of(t).forEach(m=>c[m.ep]=(c[m.ep]||0)+1);
+        const tags=Object.keys(c).map(ep=>`серия ${ep} +${c[ep]}`).join(' · ');
+        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶ отрывок</button>`:''}<button class="s" data-add="${t.trackId}">+ слышал в серии</button></div>`}).join('')||'<p>Саундтрек в iTunes не найден.</p>');
+    };
+    box.onclick=async e=>{
+      const d=e.target.dataset;
+      if(d.play){if(player.src===d.play&&!player.paused)player.pause();else{player.src=d.play;player.play()}}
+      if(d.add){
+        const ep=Number(prompt('В какой серии ты слышал этот трек?'));
+        if(!Number.isInteger(ep)||ep<1||ep>2000)return;
+        const m={anime:a.id,track:Number(d.add),ep};
+        if(mine.some(x=>x.track===m.track&&x.ep===ep))return alert('Ты это уже отметил');
+        try{if(SB_URL)await sb('ost_marks',{method:'POST',body:JSON.stringify(m)})}catch(err){return alert(err.message)}
+        mine.push(m);if(marks!==mine)marks.push(m);
+        try{localStorage.setItem('m'+a.id,JSON.stringify(mine))}catch(err){}
+        draw();
+      }
+    };
+    draw();
+  }catch(e){box.innerHTML='<p>'+esc(e.message)+'</p>'}
+}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=async u=>{const h=new URL(u).host;let r;try{r=await fetch(u)}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);return r.json()};
 const artists=t=>[...new Set((t.song?.staff||[]).filter(p=>p.role==='Performance'||/feat/i.test(p.role)).map(p=>p.alias||p.artist?.name?.main).filter(Boolean))].join(', ');
@@ -89,14 +137,15 @@ async function page(id){
     const list=type=>themes.filter(x=>x.type===type).map(x=>{
       const ep=x.entries?.map(v=>v.episodes).filter(Boolean).join(', ');
       return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x))}).join('')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
-    const data={OP:list('OP'),ED:list('ED'),OST:OST[id]?'<p><small>Альбом Vol. 1, серии 1–3</small></p>'+OST[id].map(x=>row('Серии 1–3',x,'kensuke ushio')).join(''):'<p>OST для этого аниме ещё не размечен.</p>'};
+    const data={OP:list('OP'),ED:list('ED'),OST:'<div id="ost"></div>'};
     const draw=tab=>{
       out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2>${esc(a.russian||a.name)}</h2><small>${esc(a.name)}</small></div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
-      out.querySelectorAll('button').forEach(b=>b.onclick=()=>draw(b.textContent));
+      out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>draw(b.textContent));
+      player.pause();if(tab==='OST')ost(a,document.getElementById('ost'));
     };
     draw('OP');
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
-function route(){seq++;const m=location.hash.match(/^#a(\d+)$/);m?page(m[1]):home();scrollTo(0,0)}
+function route(){seq++;player.pause();const m=location.hash.match(/^#a(\d+)$/);m?page(m[1]):home();scrollTo(0,0)}
 addEventListener('hashchange',route);route();
 </script></body></html>
