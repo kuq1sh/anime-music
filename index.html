@@ -33,11 +33,12 @@ nav button[aria-pressed=true]{border-color:var(--acc);color:var(--fg)}
 a{text-underline-offset:3px}.c a{font-size:.85rem}
 img.p{object-fit:cover}a.c span{min-width:0}
 .s{background:none;border:1px solid var(--line);border-radius:4px;color:var(--fg);font:inherit;font-size:.85rem;padding:6px 10px;margin:6px 8px 0 0}
+dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(92vw,480px);max-height:80vh}dialog::backdrop{background:#000a}.s.w{display:block;width:100%;text-align:left}
 </style></head><body><main>
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v9</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v11</div>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
 const SB_URL='', SB_KEY='';
@@ -58,36 +59,76 @@ async function tracks(a){
   const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=US&id=${[...ids].slice(0,8).join(',')}`);
   return r.results.filter(x=>x.wrapperType==='track');
 }
-const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
+const MOVE=SB_URL?3:1;
+const load=()=>{try{let m=JSON.parse(localStorage.getItem('marks'));if(!m){m=[];for(const k in localStorage)if(/^m\d+$/.test(k))m.push(...JSON.parse(localStorage.getItem(k)).map(x=>({...x,src:x.anime})));localStorage.setItem('marks',JSON.stringify(m))}return m}catch(e){return []}};
 const sb=async(path,opt={})=>{const r=await fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,'Content-Type':'application/json'}});if(!r.ok)throw Error('база отметок: код '+r.status);return opt.method?null:r.json()};
+function pick(a,seasons){
+  return new Promise(done=>{
+    const d=document.createElement('dialog');document.body.append(d);
+    const end=v=>{d.close();d.remove();done(v)};
+    d.oncancel=()=>end(null);
+    const eps=s=>{
+      const n=s.kind==='movie'?1:(s.episodes||s.episodes_aired||0);
+      d.innerHTML=`<b>${esc(s.russian||s.name)}</b><p><small>Где ты слышал этот трек?</small></p><div>${Array.from({length:n},(_,i)=>`<button class="s" data-ep="${i+1}">${s.kind==='movie'?'В этом фильме':(i+1)+' серия'}</button>`).join('')||'<small>Число серий неизвестно.</small>'}</div><hr><button class="s" data-other>Другой сезон или фильм</button><button class="s" data-x>Отмена</button>`;
+      d.onclick=e=>{const t=e.target.dataset;if(t.ep)end({anime:s.id,ep:Number(t.ep)});else if('other' in t)list();else if('x' in t)end(null)};
+    };
+    const list=()=>{
+      d.innerHTML=`<b>Сезоны и фильмы</b><div>${seasons.filter(s=>s.id!==a.id).map(s=>`<button class="s w" data-id="${s.id}">${esc(s.russian||s.name)}${s.aired_on?' · '+s.aired_on.slice(0,4):''}</button>`).join('')||'<p>Связанных частей не найдено.</p>'}</div><button class="s" data-back>Назад</button>`;
+      d.onclick=e=>{const t=e.target.dataset;if(t.id)eps(seasons.find(s=>s.id==t.id));else if('back' in t)eps(a)};
+    };
+    eps(a);d.showModal();
+  });
+}
 async function ost(a,box){
   box.innerHTML='<p><small>Ищу саундтрек…</small></p>';
   try{
-    const list=await tracks(a), mine=load('m'+a.id);
-    let marks=mine, warn='';
-    if(SB_URL) marks=await sb(`ost_marks?anime=eq.${a.id}&select=track,ep`).catch(e=>{warn=e.message;return mine});
+    const own=await tracks(a);
+    let seasons=[a];
+    if(a.franchise){const f=await get(`${SH}/api/animes?limit=50&order=aired_on&franchise=${encodeURIComponent(a.franchise)}`).catch(()=>[]);seasons=[a,...f.filter(s=>s.id!==a.id&&['tv','movie','ova','ona','special','tv_special'].includes(s.kind)&&s.status!=='anons')]}
+    let marks=load(), warn='';
+    if(SB_URL) marks=await sb(`ost_marks?anime=in.(${seasons.map(s=>s.id)})&select=anime,src,track,ep`).catch(e=>{warn=e.message;return []});
+    const have=new Set(own.map(t=>t.trackId)), extra=[...new Set(marks.filter(m=>m.anime===a.id&&!have.has(m.track)).map(m=>m.track))];
+    let all=own;
+    if(extra.length){const r=await jsonp(`https://itunes.apple.com/lookup?country=US&id=${extra.slice(0,150)}`);all=[...own,...r.results.filter(x=>x.wrapperType==='track')]}
     if(!box.isConnected)return;
-    const draw=()=>{
-      const of=t=>marks.filter(m=>m.track==t.trackId);
-      const sorted=[...list].sort((x,y)=>of(y).length-of(x).length);
-      box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(SB_URL?'':'<p><small>Отметки пока сохраняются только на этом устройстве.</small></p>')+(sorted.map(t=>{
-        const c={};of(t).forEach(m=>c[m.ep]=(c[m.ep]||0)+1);
-        const tags=Object.keys(c).map(ep=>`серия ${ep} +${c[ep]}`).join(' · ');
-        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶ отрывок</button>`:''}<button class="s" data-add="${t.trackId}">+ слышал в серии</button></div>`}).join('')||'<p>Саундтрек в iTunes не найден.</p>');
+    const origin=t=>have.has(t.trackId)?a.id:marks.find(m=>m.track===t.trackId)?.src;
+    const home=t=>{
+      const c={};marks.filter(m=>m.track===t.trackId).forEach(m=>c[m.anime]=(c[m.anime]||0)+1);
+      let best=origin(t),score=c[best]||0;
+      for(const id in c)if(c[id]>=MOVE&&c[id]>score){best=Number(id);score=c[id]}
+      return best;
     };
-    box.onclick=async e=>{
+    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(SB_URL?'':'<p><small>Отметки пока сохраняются только на этом устройстве.</small></p>')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div id="l"></div>';
+    const f=box.querySelector('#f'), l=box.querySelector('#l');
+    const draw=()=>{
+      const of=t=>marks.filter(m=>m.track===t.trackId&&m.anime===a.id), q=flat(f.value);
+      const shown=all.filter(t=>home(t)===a.id&&flat(t.trackName+' '+t.artistName).includes(q)).sort((x,y)=>of(y).length-of(x).length);
+      l.innerHTML=shown.map(t=>{
+        const c={};of(t).forEach(m=>c[m.ep]=(c[m.ep]||0)+1);
+        const tags=Object.keys(c).map(ep=>`${a.kind==='movie'?'в фильме':'серия '+ep} +${c[ep]}`).join(' · ');
+        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶ отрывок</button>`:''}<button class="s" data-add="${t.trackId}">+ слышал в аниме</button></div>`}).join('')||'<p>Ничего не найдено.</p>';
+    };
+    f.oninput=draw;
+    l.onclick=async e=>{
       const d=e.target.dataset;
       if(d.play){if(player.src===d.play&&!player.paused)player.pause();else{player.src=d.play;player.play()}}
-      if(d.add){
-        const ep=Number(prompt('В какой серии ты слышал этот трек?'));
-        if(!Number.isInteger(ep)||ep<1||ep>2000)return;
-        const m={anime:a.id,track:Number(d.add),ep};
-        if(mine.some(x=>x.track===m.track&&x.ep===ep))return alert('Ты это уже отметил');
-        try{if(SB_URL)await sb('ost_marks',{method:'POST',body:JSON.stringify(m)})}catch(err){return alert(err.message)}
-        mine.push(m);if(marks!==mine)marks.push(m);
-        try{localStorage.setItem('m'+a.id,JSON.stringify(mine))}catch(err){}
-        draw();
+      if(!d.add)return;
+      const t=all.find(x=>x.trackId==d.add), v=await pick(a,seasons);
+      if(!v)return;
+      let m={...v,track:t.trackId,src:origin(t)};
+      if(v.anime!==a.id){
+        try{
+          const key=x=>flat(x.trackName)+'|'+flat(x.artistName);
+          const twin=(await tracks(await get(`${SH}/api/animes/${v.anime}`))).find(x=>key(x)===key(t));
+          if(twin)m={...v,track:twin.trackId,src:v.anime};
+        }catch(err){return alert('Не удалось проверить саундтрек той части. Попробуй ещё раз.')}
       }
+      const mine=load();
+      if(mine.some(x=>x.track===m.track&&x.anime===m.anime&&x.ep===m.ep))return alert('Ты это уже отметил');
+      try{if(SB_URL)await sb('ost_marks',{method:'POST',body:JSON.stringify(m)})}catch(err){return alert(err.message)}
+      try{localStorage.setItem('marks',JSON.stringify([...mine,m]))}catch(err){}
+      marks=[...marks,m];draw();
+      if(home(t)!==a.id)alert('Трек перенесён на страницу другой части.');
     };
     draw();
   }catch(e){box.innerHTML='<p>'+esc(e.message)+'</p>'}
