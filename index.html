@@ -22,7 +22,7 @@ small{color:var(--mut)}
 nav{display:flex;gap:8px;margin:12px 0}nav button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--mut);background:none;color:var(--fg);font:inherit}
 nav button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}a{color:var(--acc)}
 
-:root,:root[data-theme]{--bg:#1a1816;--card:#23201d;--fg:#ded6c8;--mut:#958c7e;--acc:#bd8b5e;--line:#38332d;color-scheme:dark}
+:root:root:root{--bg:#1a1816;--card:#23201d;--fg:#ded6c8;--mut:#958c7e;--acc:#bd8b5e;--line:#38332d;color-scheme:dark}
 h1,h2,b{font-family:'PT Serif',Georgia,serif}h1{letter-spacing:-.01em}h1 a{color:var(--fg);text-decoration:none}
 .c{background:none;border-radius:0;border-bottom:1px solid var(--line);margin:0;padding:12px 0}
 input{border-radius:4px;border-color:var(--line)}
@@ -36,13 +36,16 @@ img.p{object-fit:cover}a.c span{min-width:0}
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v3</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v4</div>
 <script>
-const SH='https://shikimori.io', AT='https://api.animethemes.moe';
+const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
 const OST={44511:['edge of chainsaw','the door','nail-biter','special division 4','looking for something','chainsaw attacks!','the devil appears','destroy them all','good night, boy','sweet dreams',"that’s a dream come true"]};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=async u=>{const h=new URL(u).host;let r;try{r=await fetch(u)}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);return r.json()};
-const artists=t=>(t.song?.artists||[]).map(a=>a.name).join(', ');
+const artists=t=>(t.song?.performances||[]).map(p=>p.artist?.name?.main).filter(Boolean).join(', ');
+const song=t=>t.song?.title?.romaji||t.song?.title?.native||'Без названия';
+const gql=async(query,variables)=>{const h='graphql.animethemes.moe';let r;try{r=await fetch(AT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})})}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);const j=await r.json();if(j.errors)throw Error(h+': '+j.errors[0].message);return j.data};
+const SONG='song{title{romaji native} performances(first:20){artist{name{main}}}}';
 const yt=q=>`<a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}">Найти на YouTube</a>`;
 const row=(label,name,who)=>`<div class="c"><small>${esc(label)}</small><br><b>${esc(name)}</b>${who?' · '+esc(who):''}<br>${yt(name+' '+who)}</div>`;
 const poster=(a,cls='')=>`<img class="p ${cls}" alt="" src="${esc(SH+a.image.preview)}">`;
@@ -59,7 +62,7 @@ async function search(){
   const e=encodeURIComponent(s);
   const [a,t]=await Promise.allSettled([
     get(`${SH}/api/animes?limit=8&search=${e}`),
-    get(`${AT}/search?q=${e}&fields[search]=animethemes&include[animetheme]=anime.resources,song.artists`)
+    gql(`query($q:String!){search(search:$q,first:10){animethemes{slug ${SONG} anime{title{romaji} resources(first:20){nodes{site externalId}}}}}}`,{q:s})
   ]);
   if(n!==seq)return;
   let h='';
@@ -67,10 +70,10 @@ async function search(){
   else h+='<p>Shikimori не ответил.</p>';
   if(t.status==='fulfilled'){
     const rows=(t.value.search?.animethemes||[]).map(x=>{
-      const id=x.anime?.resources?.find(r=>r.site==='MyAnimeList')?.external_id;
-      return id?`<a class="c" href="#a${id}"><span><b>${esc(x.song?.title)}</b> · ${esc(artists(x))}<br><small>${esc(x.slug)} · ${esc(x.anime.name)}</small></span></a>`:''}).join('');
+      const id=x.anime?.resources?.nodes?.find(r=>r.site==='MAL')?.externalId;
+      return id?`<a class="c" href="#a${id}"><span><b>${esc(song(x))}</b> · ${esc(artists(x))}<br><small>${esc(x.slug)} · ${esc(x.anime.title?.romaji)}</small></span></a>`:''}).join('');
     if(rows)h+='<h2>Треки</h2>'+rows;
-  } else h+='<p>Поиск по трекам не ответил.</p>';
+  } else h+='<p>'+esc(t.reason.message)+'</p>';
   box.innerHTML=h||'<p>Ничего не найдено.</p>';
 }
 async function page(id){
@@ -79,12 +82,12 @@ async function page(id){
   try{
     let err='';
     const a=await get(`${SH}/api/animes/${id}`);
-    const t=await get(`${AT}/anime?filter[has]=resources&filter[site]=MyAnimeList&filter[external_id]=${id}&include=animethemes.animethemeentries,animethemes.song.artists`).catch(e=>{err=e.message;return {anime:[]}});
+    const t=await gql(`query($id:[Int!]){findAnimeByExternalSite(site:MAL,id:$id){animethemes(first:100){type slug ${SONG} animethemeentries(first:100){episodes}}}}`,{id:[Number(id)]}).catch(e=>{err=e.message;return {}});
     if(n!==seq)return;
-    const themes=t.anime[0]?.animethemes||[];
+    const themes=t.findAnimeByExternalSite?.[0]?.animethemes||[];
     const list=type=>themes.filter(x=>x.type===type).map(x=>{
       const ep=x.animethemeentries?.map(v=>v.episodes).filter(Boolean).join(', ');
-      return row(ep?'Серии '+ep:x.slug,x.song?.title||'Без названия',artists(x))}).join('')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
+      return row(ep?'Серии '+ep:x.slug,song(x),artists(x))}).join('')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
     const data={OP:list('OP'),ED:list('ED'),OST:OST[id]?'<p><small>Альбом Vol. 1, серии 1–3</small></p>'+OST[id].map(x=>row('Серии 1–3',x,'kensuke ushio')).join(''):'<p>OST для этого аниме ещё не размечен.</p>'};
     const draw=tab=>{
       out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2>${esc(a.russian||a.name)}</h2><small>${esc(a.name)}</small></div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
