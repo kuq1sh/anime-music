@@ -38,13 +38,14 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v11</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v12</div>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
 const SB_URL='', SB_KEY='';
 const player=new Audio();
 const jsonp=u=>new Promise((ok,no)=>{const n='cb'+Math.random().toString(36).slice(2),s=document.createElement('script');const end=()=>{clearTimeout(tm);s.remove();window[n]=()=>{}};const fail=()=>{end();no(Error('iTunes не ответил'))};const tm=setTimeout(fail,10000);window[n]=d=>{end();ok(d)};s.onerror=fail;s.src=u+'&callback='+n;document.head.append(s)});
 const flat=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+const PIN={38000:/unwavering resolve|立志/i,40456:/mugen train|無限列車/i,49926:/mugen train|無限列車/i,47778:/entertainment district|遊郭/i,51019:/swordsmith|刀鍛冶/i,55701:/hashira training|柱稽古/i};
 async function tracks(a){
   const names=[a.name,...(a.english||[]),...(a.japanese||[])].filter(Boolean), ids=new Set();
   const bases=[...names,...names.map(n=>n.split(/[:：]| season| \d+(st|nd|rd|th)| the movie|劇場版/i)[0].trim())].filter(n=>flat(n).length>2);
@@ -52,8 +53,8 @@ async function tracks(a){
   const inTime=d=>!start||(Date.parse(d)>=start-90*DAY&&Date.parse(d)<=end+270*DAY);
   const isMovie=n=>/movie|film|劇場版|映画/i.test(n);
   for(const nm of [...new Set([...names.slice(0,3),bases[names.length]].filter(Boolean))]){
-    const r=await jsonp(`https://itunes.apple.com/search?entity=album&limit=30&country=US&term=${encodeURIComponent(nm)}`);
-    r.results.filter(x=>/soundtrack|\bost\b|サウンドトラック/i.test(x.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(x.collectionName+x.artistName)&&bases.some(k=>flat(x.collectionName).includes(flat(k)))&&inTime(x.releaseDate)&&(a.kind==='movie'||!isMovie(x.collectionName))).forEach(x=>ids.add(x.collectionId));
+    const r=await jsonp(`https://itunes.apple.com/search?entity=album&limit=100&country=US&term=${encodeURIComponent(nm)}`);
+    r.results.filter(x=>/soundtrack|\bost\b|サウンドトラック/i.test(x.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(x.collectionName+x.artistName)&&bases.some(k=>flat(x.collectionName).includes(flat(k)))&&(PIN[a.id]?PIN[a.id].test(x.collectionName):inTime(x.releaseDate)&&(a.kind==='movie'||!isMovie(x.collectionName)))).forEach(x=>ids.add(x.collectionId));
   }
   if(!ids.size)return [];
   const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=US&id=${[...ids].slice(0,8).join(',')}`);
@@ -93,7 +94,7 @@ async function ost(a,box){
     if(!box.isConnected)return;
     const origin=t=>have.has(t.trackId)?a.id:marks.find(m=>m.track===t.trackId)?.src;
     const home=t=>{
-      const c={};marks.filter(m=>m.track===t.trackId).forEach(m=>c[m.anime]=(c[m.anime]||0)+1);
+      const c={};marks.filter(m=>m.track===t.trackId&&m.ep).forEach(m=>c[m.anime]=(c[m.anime]||0)+1);
       let best=origin(t),score=c[best]||0;
       for(const id in c)if(c[id]>=MOVE&&c[id]>score){best=Number(id);score=c[id]}
       return best;
@@ -104,14 +105,21 @@ async function ost(a,box){
       const of=t=>marks.filter(m=>m.track===t.trackId&&m.anime===a.id), q=flat(f.value);
       const shown=all.filter(t=>home(t)===a.id&&flat(t.trackName+' '+t.artistName).includes(q)).sort((x,y)=>of(y).length-of(x).length);
       l.innerHTML=shown.map(t=>{
-        const c={};of(t).forEach(m=>c[m.ep]=(c[m.ep]||0)+1);
+        const c={};of(t).filter(m=>m.ep).forEach(m=>c[m.ep]=(c[m.ep]||0)+1);
         const tags=Object.keys(c).map(ep=>`${a.kind==='movie'?'в фильме':'серия '+ep} +${c[ep]}`).join(' · ');
-        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶ отрывок</button>`:''}<button class="s" data-add="${t.trackId}">+ слышал в аниме</button></div>`}).join('')||'<p>Ничего не найдено.</p>';
+        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶ отрывок</button>`:''}<button class="s" data-up="${t.trackId}">▲ ${of(t).length}</button><button class="s" data-add="${t.trackId}">+ слышал в аниме</button></div>`}).join('')||'<p>Ничего не найдено.</p>';
     };
     f.oninput=draw;
     l.onclick=async e=>{
       const d=e.target.dataset;
       if(d.play){if(player.src===d.play&&!player.paused)player.pause();else{player.src=d.play;player.play()}}
+      if(d.up){
+        const m={anime:a.id,src:origin(all.find(x=>x.trackId==d.up)),track:Number(d.up),ep:0}, mine=load();
+        if(mine.some(x=>x.track===m.track&&x.anime===m.anime&&!x.ep))return alert('Ты уже поднял этот трек');
+        try{if(SB_URL)await sb('ost_marks',{method:'POST',body:JSON.stringify(m)})}catch(err){return alert(err.message)}
+        try{localStorage.setItem('marks',JSON.stringify([...mine,m]))}catch(err){}
+        marks=[...marks,m];return draw();
+      }
       if(!d.add)return;
       const t=all.find(x=>x.trackId==d.add), v=await pick(a,seasons);
       if(!v)return;
