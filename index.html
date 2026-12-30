@@ -36,7 +36,7 @@ img.p{object-fit:cover}a.c span{min-width:0}
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v4</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v5</div>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
 const OST={44511:['edge of chainsaw','the door','nail-biter','special division 4','looking for something','chainsaw attacks!','the devil appears','destroy them all','good night, boy','sweet dreams',"that’s a dream come true"]};
@@ -82,9 +82,9 @@ async function page(id){
   try{
     let err='';
     const a=await get(`${SH}/api/animes/${id}`);
-    const t=await gql(`query($id:[Int!]){findAnimeByExternalSite(site:MAL,id:$id){animethemes(first:100){type slug ${SONG} animethemeentries(first:100){episodes}}}}`,{id:[Number(id)]}).catch(e=>{err=e.message;return {}});
+    const t=await gql(`query($id:[Int!]){filterAnimeByExternalSite(site:MAL,id:$id){animethemes(first:100){type slug ${SONG} animethemeentries(first:100){episodes}}}}`,{id:[Number(id)]}).catch(e=>{err=e.message;return {}});
     if(n!==seq)return;
-    const themes=t.findAnimeByExternalSite?.[0]?.animethemes||[];
+    const themes=t.filterAnimeByExternalSite?.[0]?.animethemes||[];
     const list=type=>themes.filter(x=>x.type===type).map(x=>{
       const ep=x.animethemeentries?.map(v=>v.episodes).filter(Boolean).join(', ');
       return row(ep?'Серии '+ep:x.slug,song(x),artists(x))}).join('')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
