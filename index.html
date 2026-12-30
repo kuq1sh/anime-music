@@ -344,4 +344,4 @@ db.auth.getSession().then(({data})=>{
   user=data.session?.user||null;header();route();
   db.auth.onAuthStateChange((_,s)=>{const u=s?.user||null;if(u?.id!==user?.id){user=u;header();route()}});
 });
-</script></body></html>
+</script></body></html> 
