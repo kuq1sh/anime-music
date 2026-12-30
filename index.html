@@ -37,7 +37,7 @@ img.p{object-fit:cover}a.c span{min-width:0}
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v8</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v9</div>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
 const SB_URL='', SB_KEY='';
@@ -46,9 +46,13 @@ const jsonp=u=>new Promise((ok,no)=>{const n='cb'+Math.random().toString(36).sli
 const flat=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 async function tracks(a){
   const names=[a.name,...(a.english||[]),...(a.japanese||[])].filter(Boolean), ids=new Set();
-  for(const nm of names.slice(0,3)){
+  const bases=[...names,...names.map(n=>n.split(/[:：]| season| \d+(st|nd|rd|th)| the movie|劇場版/i)[0].trim())].filter(n=>flat(n).length>2);
+  const DAY=864e5, start=Date.parse(a.aired_on), end=a.status==='ongoing'?Date.now():Date.parse(a.released_on||a.aired_on);
+  const inTime=d=>!start||(Date.parse(d)>=start-90*DAY&&Date.parse(d)<=end+270*DAY);
+  const isMovie=n=>/movie|film|劇場版|映画/i.test(n);
+  for(const nm of [...new Set([...names.slice(0,3),bases[names.length]].filter(Boolean))]){
     const r=await jsonp(`https://itunes.apple.com/search?entity=album&limit=30&country=US&term=${encodeURIComponent(nm)}`);
-    r.results.filter(x=>/soundtrack|\bost\b|サウンドトラック/i.test(x.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(x.collectionName+x.artistName)&&names.some(k=>flat(x.collectionName).includes(flat(k)))).forEach(x=>ids.add(x.collectionId));
+    r.results.filter(x=>/soundtrack|\bost\b|サウンドトラック/i.test(x.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(x.collectionName+x.artistName)&&bases.some(k=>flat(x.collectionName).includes(flat(k)))&&inTime(x.releaseDate)&&(a.kind==='movie'||!isMovie(x.collectionName))).forEach(x=>ids.add(x.collectionId));
   }
   if(!ids.size)return [];
   const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=US&id=${[...ids].slice(0,8).join(',')}`);
