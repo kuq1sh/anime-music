@@ -35,14 +35,19 @@ img.p{object-fit:cover}a.c span{min-width:0}
 .s{background:none;border:1px solid var(--line);border-radius:4px;color:var(--fg);font:inherit;font-size:.85rem;padding:6px 10px;margin:6px 8px 0 0}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(92vw,480px);max-height:80vh}dialog::backdrop{background:#000a}.s.w{display:block;width:100%;text-align:left}
 .s.on{border-color:var(--acc);background:var(--acc);color:var(--bg)}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+#bar[hidden]{display:none}#bar img{width:44px;height:62px;object-fit:cover;border-radius:2px}
+#bar div{flex:1;min-width:0}#bar b,#bar small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bar input{padding:0;border:0;accent-color:var(--acc)}
 </style></head><body><main>
+<div id="auth" style="text-align:right;min-height:34px"></div>
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v13</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v15</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
-const SB_URL='', SB_KEY='';
+const db=supabase.createClient('https://jqphbbzaacoiplwfigwc.supabase.co','sb_publishable_lEMDT8vdBq_VzAIJxYrXSQ_jxYynJSX',{auth:{flowType:'pkce'}});
 const player=new Audio();
 const jsonp=u=>new Promise((ok,no)=>{const n='cb'+Math.random().toString(36).slice(2),s=document.createElement('script');const end=()=>{clearTimeout(tm);s.remove();window[n]=()=>{}};const fail=()=>{end();no(Error('iTunes не ответил'))};const tm=setTimeout(fail,10000);window[n]=d=>{end();ok(d)};s.onerror=fail;s.src=u+'&callback='+n;document.head.append(s)});
 const flat=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
@@ -61,9 +66,80 @@ async function tracks(a){
   const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=US&id=${[...ids].slice(0,8).join(',')}`);
   return r.results.filter(x=>x.wrapperType==='track');
 }
-const MOVE=SB_URL?3:1;
-const load=()=>{try{let m=JSON.parse(localStorage.getItem('marks'));if(!m){m=[];for(const k in localStorage)if(/^m\d+$/.test(k))m.push(...JSON.parse(localStorage.getItem(k)).map(x=>({...x,src:x.anime})));localStorage.setItem('marks',JSON.stringify(m))}return m}catch(e){return []}};
-const sb=async(path,opt={})=>{const r=await fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,'Content-Type':'application/json'}});if(!r.ok)throw Error('база отметок: код '+r.status);return opt.method?null:r.json()};
+const ADMIN='dlavrishin1802@gmail.com';
+let user=null;
+const isAdmin=()=>user?.email===ADMIN;
+const q_=async p=>{const {data,error}=await p;if(error)throw Error(error.message);return data};
+const signIn=()=>db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+function header(){
+  auth.innerHTML=(isAdmin()?'<a href="#admin">Админка</a> ':'')+`<button class="s">${user?'Выйти':'Войти через Google'}</button>`;
+  auth.querySelector('button').onclick=()=>user?db.auth.signOut():signIn();
+}
+const lookup=async ids=>ids.length?(await jsonp(`https://itunes.apple.com/lookup?country=US&id=${ids.slice(0,150)}`)).results.filter(x=>x.wrapperType==='track'):[];
+async function admin(tab='Отметки'){
+  const n=seq;
+  if(!isAdmin()){out.innerHTML='<p>Доступ только для администратора.</p>';return}
+  out.innerHTML=`<h2>Админка</h2><nav>${['Отметки','Треки','Люди','Новости'].map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav><div id="ad"><small>Загружаю…</small></div>`;
+  out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>admin(b.textContent));
+  const box=document.getElementById('ad');
+  const item=(id,text,btn='Удалить')=>`<div class="c">${text}<br><button class="s" data-id="${id}">${btn}</button></div>`;
+  const act=fn=>box.onclick=async e=>{const id=e.target.dataset.id;if(!id||!confirm('Точно?'))return;try{await fn(id);admin(tab)}catch(err){alert(err.message)}};
+  try{
+    if(tab==='Отметки'||tab==='Треки'){
+      const marks=tab==='Отметки';
+      const rows=await q_(db.from(marks?'ost_marks':'ost_overrides').select('*').order('id',{ascending:false}).limit(150));
+      const users=marks?await q_(db.from('profiles').select('id,email')):[];
+      const [an,tr]=await Promise.all([rows.length?get(`${SH}/api/animes?limit=50&ids=${[...new Set(rows.map(r=>r.anime))].slice(0,50)}`):[],lookup([...new Set(rows.map(r=>r.track))])]);
+      if(n!==seq)return;
+      box.innerHTML='<input id="af" placeholder="Фильтр по аниме"><div id="al"></div>'+(marks?'':'<p><small>Скрыть или добавить трек можно на вкладке OST нужного аниме.</small></p>');
+      const draw=()=>{const f=flat(af.value);al.innerHTML=rows.map(r=>{const a=an.find(x=>x.id===r.anime),name=a?a.russian||a.name:'#'+r.anime;if(!flat(name+' '+a?.name).includes(f))return '';const t=tr.find(x=>x.trackId==r.track);return item(r.id,`<b>${esc(t?.trackName||r.track)}</b><br><small>${esc(name)} · ${marks?(r.ep?'серия '+r.ep:'▲')+' · '+esc(users.find(u=>u.id===r.user_id)?.email):r.action==='hide'?'скрыт':'добавлен'}</small>`,marks?'Удалить':'Отменить')}).join('')||'<p>Пусто.</p>'};
+      af.oninput=draw;draw();
+      act(id=>q_(db.from(marks?'ost_marks':'ost_overrides').delete().eq('id',id)));
+    }else if(tab==='Люди'){
+      const u=await q_(db.from('profiles').select('*'));
+      box.innerHTML=u.map(p=>item(p.id,`${esc(p.email)}${p.banned?' · <b>заблокирован</b>':''}`,p.banned?'Разблокировать':'Заблокировать')).join('');
+      act(id=>q_(db.from('profiles').update({banned:!u.find(p=>p.id===id).banned}).eq('id',id)));
+    }else{
+      const news=await q_(db.from('news').select('*').order('id',{ascending:false}));
+      box.innerHTML='<input id="nt" placeholder="Заголовок"><input id="nb" placeholder="Текст"><button class="s" id="ns">Сохранить</button>'+news.map(x=>item(x.id,`<b>${esc(x.title)}</b><br><small>${esc(x.body)}</small><br><button class="s" data-ed="${x.id}">Изменить</button>`)).join('');
+      let edit=null;
+      act(id=>q_(db.from('news').delete().eq('id',id)));
+      const del=box.onclick;
+      box.onclick=async e=>{
+        const ed=e.target.dataset.ed;
+        if(ed){edit=ed;const x=news.find(v=>v.id==ed);nt.value=x.title;nb.value=x.body||'';nt.focus();return}
+        if(e.target.id==='ns'){
+          if(!nt.value.trim())return;
+          const row={title:nt.value.trim(),body:nb.value.trim()};
+          try{await q_(edit?db.from('news').update(row).eq('id',edit):db.from('news').insert(row));admin(tab)}catch(err){alert(err.message)}
+          return;
+        }
+        del(e);
+      };
+    }
+  }catch(e){box.innerHTML='<p>'+esc(e.message)+'</p>'}
+}
+const MOVE=3;
+const bar=document.createElement('div');bar.id='bar';bar.hidden=true;
+bar.innerHTML='<img alt=""><div><b></b><small></small><input type="range" min="0" max="30" step="0.1" value="0" aria-label="Перемотка"><small></small></div><button class="s" data-t aria-label="Пауза"></button><button class="s" data-c aria-label="Закрыть">✕</button>';
+document.body.append(bar);
+const [bImg,bBox,bPlay,bClose]=bar.children, [bName,bWho,bSeek,bTime]=bBox.children;
+const mmss=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');
+const sync=()=>{
+  document.querySelectorAll('[data-play]').forEach(b=>{const on=b.dataset.play===player.src&&!player.paused;b.textContent=on?'❚❚':'▶';b.setAttribute('aria-label',on?'Пауза':'Слушать отрывок')});
+  bPlay.textContent=player.paused?'▶':'❚❚';
+};
+const tick=()=>{const d=player.duration||30;bSeek.max=d;bSeek.value=player.currentTime;bTime.textContent=mmss(player.currentTime)+' / '+mmss(d)+' · отрывок'};
+player.onplay=player.onpause=player.onended=sync;
+player.ontimeupdate=player.onloadedmetadata=tick;
+bSeek.oninput=()=>{player.currentTime=Number(bSeek.value)};
+bPlay.onclick=()=>player.paused?player.play():player.pause();
+bClose.onclick=()=>{player.pause();bar.hidden=true;document.body.style.paddingBottom=''};
+function play(t,poster){
+  if(player.src===t.previewUrl&&!bar.hidden)return bPlay.onclick();
+  player.src=t.previewUrl;bImg.src=poster;bName.textContent=t.trackName;bWho.textContent=t.artistName;
+  bar.hidden=false;document.body.style.paddingBottom='130px';tick();player.play().catch(sync);
+}
 async function franchise(a){
   if(!a.franchise)return [a];
   const f=await get(`${SH}/api/animes?limit=50&order=aired_on&franchise=${encodeURIComponent(a.franchise)}`).catch(()=>[]);
@@ -110,11 +186,15 @@ async function ost(a,box){
   try{
     const own=await tracks(a);
     const seasons=await franchise(a);
-    let marks=load(), warn='';
-    if(SB_URL) marks=await sb(`ost_marks?anime=in.(${seasons.map(s=>s.id)})&select=anime,src,track,ep`).catch(e=>{warn=e.message;return []});
+    let warn='';
+    const [marksDb,over]=await Promise.all([q_(db.from('ost_marks').select('user_id,anime,src,track,ep').in('anime',seasons.map(s=>s.id))),q_(db.from('ost_overrides').select('*').eq('anime',a.id))]).catch(e=>{warn=e.message;return [[],[]]});
+    let marks=marksDb;
+    const added=await lookup(over.filter(o=>o.action==='add').map(o=>o.track)), hidden=new Set(over.filter(o=>o.action==='hide').map(o=>o.track));
+    added.forEach(t=>{if(!own.some(x=>x.trackId===t.trackId))own.push(t)});
     const have=new Set(own.map(t=>t.trackId)), extra=[...new Set(marks.filter(m=>m.anime===a.id&&!have.has(m.track)).map(m=>m.track))];
     let all=own;
-    if(extra.length){const r=await jsonp(`https://itunes.apple.com/lookup?country=US&id=${extra.slice(0,150)}`);all=[...own,...r.results.filter(x=>x.wrapperType==='track')]}
+    if(extra.length)all=[...own,...await lookup(extra)];
+    all=all.filter(t=>!hidden.has(t.trackId));
     if(!box.isConnected)return;
     const origin=t=>have.has(t.trackId)?a.id:marks.find(m=>m.track===t.trackId)?.src;
     const home=t=>{
@@ -123,36 +203,52 @@ async function ost(a,box){
       for(const id in c)if(c[id]>=MOVE&&c[id]>score){best=Number(id);score=c[id]}
       return best;
     };
-    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(SB_URL?'':'<p><small>Отметки пока сохраняются только на этом устройстве.</small></p>')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div id="l"></div>';
+    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(user?'':'<p><small>Чтобы голосовать, войди через Google.</small></p>')+(isAdmin()?'<input id="am" placeholder="Админ: найти трек и добавить"><button class="s" id="ab">Найти</button><div id="ar"></div>':'')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div id="l"></div>';
     const f=box.querySelector('#f'), l=box.querySelector('#l');
     const draw=()=>{
-      const of=t=>marks.filter(m=>m.track===t.trackId&&m.anime===a.id), q=flat(f.value);
-      const shown=all.filter(t=>home(t)===a.id&&flat(t.trackName+' '+t.artistName).includes(q)).sort((x,y)=>of(y).length-of(x).length);
+      const of=t=>marks.filter(m=>m.track===t.trackId&&m.anime===a.id), ups=t=>of(t).filter(m=>!m.ep).length, q=flat(f.value);
+      const shown=all.filter(t=>home(t)===a.id&&flat(t.trackName+' '+t.artistName).includes(q)).sort((x,y)=>ups(y)-ups(x));
       l.innerHTML=shown.map(t=>{
         const c={};of(t).filter(m=>m.ep).forEach(m=>c[m.ep]=(c[m.ep]||0)+1);
         const tags=Object.keys(c).map(ep=>`${a.kind==='movie'?'в фильме':'серия '+ep} +${c[ep]}`).join(' · ');
-        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${mineOf(t).some(m=>m.ep)?'<small>Твои отметки: '+mineOf(t).filter(m=>m.ep).map(m=>label(seasons,m.anime+':'+m.ep)).join('; ')+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶ отрывок</button>`:''}<button class="s${mineOf(t).some(m=>!m.ep&&m.anime===a.id)?' on':''}" data-up="${t.trackId}">▲ ${of(t).length}</button><button class="s" data-add="${t.trackId}">+ слышал в аниме</button></div>`}).join('')||'<p>Ничего не найдено.</p>';
+        return `<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br>${tags?'<small style="color:var(--acc)">'+tags+'</small><br>':''}${mineOf(t).some(m=>m.ep)?'<small>Твои отметки: '+mineOf(t).filter(m=>m.ep).map(m=>label(seasons,m.anime+':'+m.ep)).join('; ')+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}<button class="s${mineOf(t).some(m=>!m.ep&&m.anime===a.id)?' on':''}" data-up="${t.trackId}">▲ ${ups(t)}</button><button class="s" data-add="${t.trackId}">+ слышал в аниме</button>${isAdmin()?`<button class="s" data-hide="${t.trackId}">Скрыть</button>`:''}</div>`}).join('')||'<p>Ничего не найдено.</p>';
+      sync();
     };
     f.oninput=draw;
-    const mineOf=t=>load().filter(m=>m.track===t.trackId||m.from===t.trackId);
-    const save=l=>{try{localStorage.setItem('marks',JSON.stringify(l))}catch(e){}};
-    const same=(x,y)=>x.anime===y.anime&&x.track===y.track&&x.ep===y.ep;
+    const fromMap=()=>{try{return JSON.parse(localStorage.getItem('from'))||{}}catch(e){return {}}};
+    const mineOf=t=>{const fm=fromMap();return marks.filter(m=>user&&m.user_id===user.id&&(m.track===t.trackId||fm[m.anime+':'+m.track]===t.trackId))};
+    const same=(x,y)=>x.user_id===y.user_id&&x.anime===y.anime&&x.track===y.track&&x.ep===y.ep;
     const add=async m=>{
-      m.key=crypto.randomUUID();
-      if(SB_URL)await sb('ost_marks',{method:'POST',body:JSON.stringify({anime:m.anime,src:m.src,track:m.track,ep:m.ep,key:m.key})});
-      save([...load(),m]);marks=[...marks,m];
+      const row={anime:m.anime,src:m.src,track:m.track,ep:m.ep};
+      const {error}=await db.from('ost_marks').insert(row);
+      if(error)throw Error(error.code==='42501'?'голосование для этого аккаунта недоступно':error.message);
+      if(m.from&&m.from!==m.track){try{localStorage.setItem('from',JSON.stringify({...fromMap(),[m.anime+':'+m.track]:m.from}))}catch(e){}}
+      marks=[...marks,{...row,user_id:user.id}];
     };
     const remove=async m=>{
-      if(SB_URL&&m.key)await sb('rpc/remove_mark',{method:'POST',body:JSON.stringify({k:m.key})});
-      save(load().filter(x=>!same(x,m)));
-      const i=marks.findIndex(x=>same(x,m));if(i>=0)marks.splice(i,1);
+      await q_(db.from('ost_marks').delete().match({user_id:user.id,anime:m.anime,track:m.track,ep:m.ep}));
+      marks=marks.filter(x=>!same(x,m));
     };
+    if(isAdmin()){
+      const override=async(track,action)=>{await q_(db.from('ost_overrides').delete().match({anime:a.id,track}));await q_(db.from('ost_overrides').insert({anime:a.id,track,action}))};
+      box.querySelector('#ab').onclick=async()=>{
+        const term=box.querySelector('#am').value.trim();if(!term)return;
+        const ar=box.querySelector('#ar');
+        try{
+          const r=await jsonp(`https://itunes.apple.com/search?entity=song&limit=10&country=US&term=${encodeURIComponent(term)}`);
+          ar.innerHTML=r.results.map(t=>`<div class="c">${esc(t.trackName)} · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br><button class="s" data-new="${t.trackId}">Добавить</button></div>`).join('')||'<p>Не найдено.</p>';
+          ar.onclick=async e=>{const id=Number(e.target.dataset.new);if(!id)return;try{await override(id,'add');box.onclick=null;ost(a,box)}catch(err){alert(err.message)}};
+        }catch(err){ar.textContent=err.message}
+      };
+      l.addEventListener('click',async e=>{const id=Number(e.target.dataset.hide);if(!id||!confirm('Скрыть трек на этой странице?'))return;try{await override(id,'hide');all=all.filter(t=>t.trackId!==id);draw()}catch(err){alert(err.message)}});
+    }
     let busy=false;
     l.onclick=async e=>{
       const d=e.target.dataset;
-      if(d.play){if(player.src===d.play&&!player.paused)player.pause();else{player.src=d.play;player.play()}return}
+      if(d.play){const x=all.find(x=>x.previewUrl===d.play), s=seasons.find(s=>s.id===origin(x))||a;play(x,SH+s.image.preview);return}
       const t=all.find(x=>x.trackId==(d.up||d.add));
       if(!t||busy)return;
+      if(!user){if(confirm('Чтобы голосовать, нужно войти через Google. Войти?'))signIn();return}
       busy=true;
       try{
         if(d.up){
@@ -194,7 +290,9 @@ const poster=(a,cls='')=>`<img class="p ${cls}" alt="" src="${esc(SH+a.image.pre
 let seq=0,timer;
 
 function home(){
-  out.innerHTML='<input id="q" placeholder="Название аниме или трека" aria-label="Поиск"><div id="res"></div>';
+  out.innerHTML='<input id="q" placeholder="Название аниме или трека" aria-label="Поиск"><div id="res"></div><div id="news"></div>';
+  const box=document.getElementById('news');
+  db.from('news').select('*').order('id',{ascending:false}).limit(10).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2>'+data.map(x=>`<div class="c"><b>${esc(x.title)}</b><br>${esc(x.body)}<br><small>${new Date(x.created_at).toLocaleDateString('ru')}</small></div>`).join('')});
   q.oninput=()=>{clearTimeout(timer);timer=setTimeout(search,450)};
 }
 async function search(){
@@ -235,11 +333,15 @@ async function page(id){
       out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2>${esc(a.russian||a.name)}</h2><small>${esc(a.name)}</small>${a.franchise?'<br><button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
       const rb=document.getElementById('rel');if(rb)rb.onclick=()=>related(a);
       out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>draw(b.textContent));
-      player.pause();if(tab==='OST')ost(a,document.getElementById('ost'));
+      if(tab==='OST')ost(a,document.getElementById('ost'));
     };
     draw('OP');
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
-function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;player.pause();const m=location.hash.match(/^#a(\d+)$/);m?page(m[1]):home();scrollTo(0,0)}
-addEventListener('hashchange',route);route();
+function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;const m=location.hash.match(/^#a(\d+)$/);m?page(m[1]):location.hash==='#admin'?admin():home();scrollTo(0,0)}
+addEventListener('hashchange',route);
+db.auth.getSession().then(({data})=>{
+  user=data.session?.user||null;header();route();
+  db.auth.onAuthStateChange((_,s)=>{const u=s?.user||null;if(u?.id!==user?.id){user=u;header();route()}});
+});
 </script></body></html>
