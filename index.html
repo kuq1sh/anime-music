@@ -43,7 +43,7 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v16</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v17</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -127,10 +127,12 @@ const [bImg,bBox,bPlay,bClose]=bar.children, [bName,bWho,bSeek,bTime]=bBox.child
 const mmss=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');
 const sync=()=>{
   document.querySelectorAll('[data-play]').forEach(b=>{const on=b.dataset.play===player.src&&!player.paused;b.textContent=on?'❚❚':'▶';b.setAttribute('aria-label',on?'Пауза':'Слушать')});
+  document.querySelectorAll('[data-theme-audio]').forEach(b=>{b.textContent=b.dataset.themeAudio===player.src&&!player.paused?'❚❚ Пауза':'▶ Слушать'});
   bPlay.textContent=player.paused?'▶':'❚❚';
 };
 const tick=()=>{const d=Number.isFinite(player.duration)?player.duration:30;bSeek.max=d;bSeek.value=player.currentTime;bTime.textContent=mmss(player.currentTime)+' / '+mmss(d)+(d<=31?' · отрывок':'')};
 player.onplay=player.onpause=player.onended=sync;
+player.onerror=()=>{bTime.textContent='Не удалось воспроизвести';sync()};
 player.ontimeupdate=player.onloadedmetadata=tick;
 bSeek.oninput=()=>{player.currentTime=Number(bSeek.value)};
 bPlay.onclick=()=>player.paused?player.play():player.pause();
@@ -288,21 +290,12 @@ const artists=t=>[...new Set((t.song?.staff||[]).filter(p=>p.role==='Performance
 const song=t=>t.song?.title?.native||t.song?.title?.romaji||'Без названия';
 const gql=async(query,variables)=>{const h='graphql.animethemes.moe';let r;try{r=await fetch(AT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})})}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);const j=await r.json();if(j.errors)throw Error(h+': '+j.errors[0].message);return j.data};
 async function themeAudio(malId){
-  const base='https://api.animethemes.moe';
-  const u=base+'/anime?filter[has]=resources&filter[site]=MyAnimeList&filter[external_id]='+encodeURIComponent(malId)+'&include=animethemes.animethemeentries.videos';
-  const result=await get(u), anime=result.anime?.[0];
-  if(!anime?.animethemes?.length)return {};
-  const jobs=[];
-  for(const theme of anime.animethemes){
-    const videos=(theme.animethemeentries||[]).flatMap(entry=>entry.videos||[]);
-    for(const video of videos)if(video.id)jobs.push((async()=>{
-      const data=await get(base+'/video?filter[video][id]='+encodeURIComponent(video.id)+'&include=audio');
-      const link=data.videos?.[0]?.audio?.link;
-      return link?{slug:theme.slug,link}:null;
-    })().catch(()=>null));
+  const u='https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=MyAnimeList&filter[external_id]='+encodeURIComponent(malId)+'&include=animethemes.animethemeentries.videos.audio';
+  const map={};
+  for(const theme of (await get(u)).anime?.[0]?.animethemes||[]){
+    const link=(theme.animethemeentries||[]).flatMap(e=>e.videos||[]).find(v=>v.audio?.link)?.audio.link;
+    if(link)map[theme.slug]=link;
   }
-  const found=await Promise.all(jobs), map={};
-  for(const item of found)if(item&&!map[item.slug])map[item.slug]=item.link;
   return map;
 }
 const SONG='song{title{romaji native} staff{role alias artist{name{main}}}}';
@@ -359,7 +352,7 @@ async function page(id){
       out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2>${esc(a.russian||a.name)}</h2><small>${esc(a.name)}</small>${a.franchise?'<br><button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
       const rb=document.getElementById('rel');if(rb)rb.onclick=()=>related(a);
       out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>draw(b.textContent));
-      if(tab==='OST')ost(a,document.getElementById('ost'));
+      if(tab==='OST')ost(a,document.getElementById('ost'));else sync();
     };
     draw('OP');
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
