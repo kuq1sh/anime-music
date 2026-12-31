@@ -45,12 +45,16 @@ main.wide{max-width:1040px}main.wide #q{max-width:560px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips .s{margin:0}
 .ep{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:1px 9px;margin:4px 4px 0 0;font-size:.8rem;color:var(--mut)}.ep.hi{border-color:var(--acc);color:var(--acc)}
 .av{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--card);flex:none}.av.big{width:120px;height:120px}
+.news{max-height:182px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:28px}
+.news details{border-bottom:1px solid var(--line);padding:0 12px}.news details:last-child{border:0}
+.news summary{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:52px;cursor:pointer}.news summary small{flex:none}.news p{white-space:pre-wrap;margin:0 0 12px}
+textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}
 </style></head><body><main>
 <div id="auth" style="text-align:right;min-height:34px"></div>
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v21</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v23</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -108,7 +112,7 @@ async function admin(tab='Отметки'){
       act(id=>q_(db.from('profiles').update({banned:!u.find(p=>p.id===id).banned}).eq('id',id)));
     }else{
       const news=await q_(db.from('news').select('*').order('id',{ascending:false}));
-      box.innerHTML='<input id="nt" placeholder="Заголовок"><input id="nb" placeholder="Текст"><button class="s" id="ns">Сохранить</button>'+news.map(x=>item(x.id,`<b>${esc(x.title)}</b><br><small>${esc(x.body)}</small><br><button class="s" data-ed="${x.id}">Изменить</button>`)).join('');
+      box.innerHTML='<input id="nt" placeholder="Заголовок"><textarea id="nb" rows="8" placeholder="Текст"></textarea><button class="s" id="ns">Сохранить</button>'+news.map(x=>item(x.id,`<b>${esc(x.title)}</b><br><small>${esc(x.body)}</small><br><button class="s" data-ed="${x.id}">Изменить</button>`)).join('');
       let edit=null;
       act(id=>q_(db.from('news').delete().eq('id',id)));
       const del=box.onclick;
@@ -334,10 +338,10 @@ async function season(box){
 }
 const photo=(a,cls='')=>{const im=a.imagesV2||[],x=im.find(v=>v.facet==='LARGE_COVER')||im[0];return x?`<img class="av ${cls}" alt="" src="${esc(x.link)}">`:`<span class="av ${cls}"></span>`};
 function home(){
-  out.innerHTML='<input id="q" placeholder="Аниме, трек или исполнитель" aria-label="Поиск"><div id="res"></div><div id="season"><p><small>Загружаю сезон…</small></p></div><div id="news"></div>';
+  out.innerHTML='<input id="q" placeholder="Аниме, трек или исполнитель" aria-label="Поиск"><div id="res"></div><div id="news"></div><div id="season"><p><small>Загружаю сезон…</small></p></div>';
   season(document.getElementById('season'));
   const box=document.getElementById('news');
-  db.from('news').select('*').order('id',{ascending:false}).limit(10).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2>'+data.map(x=>`<div class="c"><b>${esc(x.title)}</b><br>${esc(x.body)}<br><small>${new Date(x.created_at).toLocaleDateString('ru')}</small></div>`).join('')});
+  db.from('news').select('*').order('id',{ascending:false}).limit(10).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2><div class="news">'+data.map(x=>`<details><summary><b>${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString('ru')}</small></summary><p>${esc(x.body)}</p></details>`).join('')+'</div>'});
   q.oninput=()=>{clearTimeout(timer);timer=setTimeout(search,450)};
 }
 async function search(){
@@ -397,8 +401,17 @@ async function ostBy(name,box,n){
     sync();
   }catch(e){if(n===seq)box.innerHTML='<p>'+esc(e.message)+'</p>'}
 }
-function composer(name){
+async function composer(name){
   const n=++seq;
+  out.innerHTML='<p>Загружаю…</p>';
+  const key=v=>String(v||'').toLowerCase().split(/\s+/).map(flat).sort().join('');
+  try{
+    const r=await gql(`query($q:String!){search(search:$q,first:5){artists{data{slug name{main}}}}}`,{q:name});
+    const hit=(r.search?.artists?.data||[]).find(x=>key(x.name.main)===key(name));
+    if(n!==seq)return;
+    if(hit){history.replaceState(null,'','#r'+encodeURIComponent(hit.slug));return artist(hit.slug)}
+  }catch(e){}
+  if(n!==seq)return;
   out.innerHTML=`<h2>${esc(name)}</h2><div id="by"></div>`;
   ostBy(name,document.getElementById('by'),n);
 }
