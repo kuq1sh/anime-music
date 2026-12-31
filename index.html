@@ -46,15 +46,15 @@ main.wide{max-width:1040px}main.wide #q{max-width:560px}
 .ep{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:1px 9px;margin:4px 4px 0 0;font-size:.8rem;color:var(--mut)}.ep.hi{border-color:var(--acc);color:var(--acc)}
 .av{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--card);flex:none}.av.big{width:120px;height:120px}
 .news{max-height:182px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:28px}
-.news details{border-bottom:1px solid var(--line);padding:0 12px}.news details:last-child{border:0}
-.news summary{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:52px;cursor:pointer}.news summary small{flex:none}.news p{white-space:pre-wrap;margin:0 0 12px}
+.news a{display:flex;justify-content:space-between;gap:10px;align-items:center;height:60px;padding:0 12px;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}
+.news a:last-child{border:0}.news b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.news small{flex:none}
 textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}
 </style></head><body><main>
 <div id="auth" style="text-align:right;min-height:34px"></div>
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v23</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v25</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -112,12 +112,13 @@ async function admin(tab='Отметки'){
       act(id=>q_(db.from('profiles').update({banned:!u.find(p=>p.id===id).banned}).eq('id',id)));
     }else{
       const news=await q_(db.from('news').select('*').order('id',{ascending:false}));
-      box.innerHTML='<input id="nt" placeholder="Заголовок"><textarea id="nb" rows="8" placeholder="Текст"></textarea><button class="s" id="ns">Сохранить</button>'+news.map(x=>item(x.id,`<b>${esc(x.title)}</b><br><small>${esc(x.body)}</small><br><button class="s" data-ed="${x.id}">Изменить</button>`)).join('');
+      box.innerHTML='<input id="nt" placeholder="Заголовок"><textarea id="nb" rows="8" placeholder="Текст"></textarea><button class="s" id="ns">Сохранить</button>'+news.map(x=>item(x.id,`<b>${esc(x.title)}</b><br><small>${esc(x.body)}</small><br><button class="s" data-ed="${x.id}">Изменить</button><button class="s" data-pin="${x.id}">${x.pinned?'Открепить':'Закрепить'}</button>`)).join('');
       let edit=null;
       act(id=>q_(db.from('news').delete().eq('id',id)));
       const del=box.onclick;
       box.onclick=async e=>{
-        const ed=e.target.dataset.ed;
+        const ed=e.target.dataset.ed, pin=e.target.dataset.pin;
+        if(pin){try{await q_(db.from('news').update({pinned:!news.find(v=>v.id==pin).pinned}).eq('id',pin));admin(tab)}catch(err){alert(err.message)}return}
         if(ed){edit=ed;const x=news.find(v=>v.id==ed);nt.value=x.title;nb.value=x.body||'';nt.focus();return}
         if(e.target.id==='ns'){
           if(!nt.value.trim())return;
@@ -341,7 +342,7 @@ function home(){
   out.innerHTML='<input id="q" placeholder="Аниме, трек или исполнитель" aria-label="Поиск"><div id="res"></div><div id="news"></div><div id="season"><p><small>Загружаю сезон…</small></p></div>';
   season(document.getElementById('season'));
   const box=document.getElementById('news');
-  db.from('news').select('*').order('id',{ascending:false}).limit(10).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2><div class="news">'+data.map(x=>`<details><summary><b>${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString('ru')}</small></summary><p>${esc(x.body)}</p></details>`).join('')+'</div>'});
+  db.from('news').select('*').order('id',{ascending:false}).limit(50).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2><div class="news">'+data.sort((x,y)=>!!y.pinned-!!x.pinned).map(x=>`<a href="#w${x.id}"><b>${x.pinned?'📌 ':''}${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString('ru')}</small></a>`).join('')+'</div>'});
   q.oninput=()=>{clearTimeout(timer);timer=setTimeout(search,450)};
 }
 async function search(){
@@ -400,6 +401,17 @@ async function ostBy(name,box,n){
     box.innerHTML='<h2>Саундтреки</h2>'+(linked||'<p><small>Привязанных к аниме пока нет.</small></p>')+(other?`<details><summary class="s">Другие саундтреки</summary>${other}</details>`:'');
     sync();
   }catch(e){if(n===seq)box.innerHTML='<p>'+esc(e.message)+'</p>'}
+}
+async function newsPage(id){
+  const n=++seq;out.innerHTML='<p>Загружаю…</p>';
+  const {data,error}=await db.from('news').select('*').eq('id',id);
+  if(n!==seq)return;
+  const x=data?.[0];
+  out.innerHTML=x?`<article><h2>${esc(x.title)}</h2><small>${new Date(x.created_at).toLocaleDateString('ru')}</small><p style="white-space:pre-wrap">${esc(x.body)}</p></article>${isAdmin()?`<p><button class="s" id="pin">${x.pinned?'Открепить':'Закрепить'}</button><button class="s" id="del">Удалить</button></p>`:''}<a href="#home">← На главную</a>`:`<p>${esc(error?.message||'Новость не найдена.')}</p>`;
+  if(!x||!isAdmin())return;
+  const run=async(query,done)=>{try{if(!(await q_(query.eq('id',id).select())).length)throw Error('нет прав на это действие');done()}catch(e){alert(e.message)}};
+  document.getElementById('pin').onclick=()=>run(db.from('news').update({pinned:!x.pinned}),()=>newsPage(id));
+  document.getElementById('del').onclick=()=>{if(confirm('Удалить новость?'))run(db.from('news').delete(),()=>{location.hash='home'})};
 }
 async function composer(name){
   const n=++seq;
@@ -469,7 +481,7 @@ async function page(id,tab='OP'){
     draw(tab);
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
-function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;document.querySelector('main').className=location.hash.length<2||location.hash==='#home'?'wide':'';const m=location.hash.match(/^#a(\d+)(?:\/(ED|OST))?$/);m?page(m[1],m[2]):location.hash.startsWith('#n')?composer(decodeURIComponent(location.hash.slice(2))):location.hash.startsWith('#r')?artist(decodeURIComponent(location.hash.slice(2))):location.hash==='#admin'?admin():home();scrollTo(0,0)}
+function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;document.querySelector('main').className=location.hash.length<2||location.hash==='#home'?'wide':'';const m=location.hash.match(/^#a(\d+)(?:\/(ED|OST))?$/);m?page(m[1],m[2]):location.hash.startsWith('#w')?newsPage(location.hash.slice(2)):location.hash.startsWith('#n')?composer(decodeURIComponent(location.hash.slice(2))):location.hash.startsWith('#r')?artist(decodeURIComponent(location.hash.slice(2))):location.hash==='#admin'?admin():home();scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-theme-audio]');if(!b)return;playTheme(b.dataset.themeAudio,b.dataset.title,b.dataset.artist,b.dataset.poster)});
 addEventListener('hashchange',route);
 db.auth.getSession().then(({data})=>{
