@@ -54,7 +54,7 @@ textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px sol
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v25</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v26</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -63,19 +63,35 @@ const player=new Audio();
 const jsonp=u=>new Promise((ok,no)=>{const n='cb'+Math.random().toString(36).slice(2),s=document.createElement('script');const end=()=>{clearTimeout(tm);s.remove();window[n]=()=>{}};const fail=()=>{end();no(Error('iTunes не ответил'))};const tm=setTimeout(fail,10000);window[n]=d=>{end();ok(d)};s.onerror=fail;s.src=u+'&callback='+n;document.head.append(s)});
 const flat=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 const PIN={38000:/unwavering resolve|立志/i,40456:/mugen train|無限列車/i,49926:/mugen train|無限列車/i,47778:/entertainment district|遊郭/i,51019:/swordsmith|刀鍛冶/i,55701:/hashira training|柱稽古/i};
+const dz=path=>jsonp(`https://api.deezer.com/${path}${path.includes('?')?'&':'?'}output=jsonp`);
+const dzTrack=(t,album)=>({wrapperType:'track',trackId:-t.id,trackName:t.title,artistName:t.artist?.name||'',collectionName:album||t.album?.title||'Deezer',previewUrl:t.preview});
+const custom=c=>({wrapperType:'track',trackId:-(1e12+c.id),trackName:c.title,artistName:c.artist||'',collectionName:'Добавлен вручную',full:c.url});
 async function tracks(a){
   const names=[a.name,...(a.english||[]),...(a.japanese||[])].filter(Boolean), ids=new Set();
   const bases=[...names,...names.map(n=>n.split(/[:：]| season| \d+(st|nd|rd|th)| the movie|劇場版/i)[0].trim())].filter(n=>flat(n).length>2);
   const DAY=864e5, start=Date.parse(a.aired_on), end=a.status==='ongoing'?Date.now():Date.parse(a.released_on||a.aired_on);
   const inTime=d=>!start||(Date.parse(d)>=start-90*DAY&&Date.parse(d)<=end+270*DAY);
   const isMovie=n=>/movie|film|劇場版|映画/i.test(n);
-  for(const nm of [...new Set([...names.slice(0,3),bases[names.length]].filter(Boolean))]){
-    const r=await jsonp(`https://itunes.apple.com/search?entity=album&limit=100&country=US&term=${encodeURIComponent(nm)}`);
-    r.results.filter(x=>/soundtrack|\bost\b|サウンドトラック/i.test(x.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(x.collectionName+x.artistName)&&bases.some(k=>flat(x.collectionName).includes(flat(k)))&&(PIN[a.id]?PIN[a.id].test(x.collectionName):inTime(x.releaseDate)&&(a.kind==='movie'||!isMovie(x.collectionName)))).forEach(x=>ids.add(x.collectionId));
+  const terms=[...new Set([...names.slice(0,3),bases[names.length]].filter(Boolean))];
+  const fits=(title,artist,date)=>/soundtrack|\bost\b|サウンドトラック/i.test(title)&&!/cover|piano|lo-?fi|tribute|music box/i.test(title+artist)&&bases.some(k=>flat(title).includes(flat(k)))&&(PIN[a.id]?PIN[a.id].test(title):(!date||inTime(date))&&(a.kind==='movie'||!isMovie(title)));
+  for(const country of ['US','JP']){
+    ids.clear();
+    for(const nm of terms){
+      const r=await jsonp(`https://itunes.apple.com/search?entity=album&limit=100&country=${country}&term=${encodeURIComponent(nm)}`);
+      r.results.filter(x=>fits(x.collectionName,x.artistName,x.releaseDate)).forEach(x=>ids.add(x.collectionId));
+    }
+    if(!ids.size)continue;
+    const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=${country}&id=${[...ids].slice(0,8).join(',')}`);
+    const list=r.results.filter(x=>x.wrapperType==='track');
+    if(list.length)return list;
   }
-  if(!ids.size)return [];
-  const r=await jsonp(`https://itunes.apple.com/lookup?entity=song&limit=200&country=US&id=${[...ids].slice(0,8).join(',')}`);
-  return r.results.filter(x=>x.wrapperType==='track');
+  try{
+    const albums=new Map();
+    for(const nm of terms)((await dz(`search/album?q=${encodeURIComponent(nm)}&limit=50`)).data||[]).filter(x=>fits(x.title,x.artist?.name||'')).forEach(x=>albums.set(x.id,x.title));
+    const out=[];
+    for(const [id,title] of [...albums].slice(0,6))out.push(...((await dz(`album/${id}/tracks?limit=100`)).data||[]).map(t=>dzTrack(t,title)));
+    return out;
+  }catch(e){return []}
 }
 const ADMIN='dlavrishin1802@gmail.com';
 let user=null;
@@ -86,7 +102,17 @@ function header(){
   auth.innerHTML=(isAdmin()?'<a href="#admin">Админка</a> ':'')+`<button class="s">${user?'Выйти':'Войти через Google'}</button>`;
   auth.querySelector('button').onclick=()=>user?db.auth.signOut():signIn();
 }
-const lookup=async ids=>ids.length?(await jsonp(`https://itunes.apple.com/lookup?country=US&id=${ids.slice(0,150)}`)).results.filter(x=>x.wrapperType==='track'):[];
+async function lookup(ids){
+  const out=[], it=ids.filter(i=>i>0).slice(0,150);
+  for(const country of ['US','JP']){
+    const need=it.filter(i=>!out.some(t=>t.trackId==i));
+    if(need.length)out.push(...(await jsonp(`https://itunes.apple.com/lookup?country=${country}&id=${need}`)).results.filter(x=>x.wrapperType==='track'));
+  }
+  for(const i of ids.filter(i=>i<0&&i>-1e12).slice(0,40)){const t=await dz('track/'+-i).catch(()=>null);if(t?.id)out.push(dzTrack(t))}
+  const own=ids.filter(i=>i<=-1e12).map(i=>-i-1e12);
+  if(own.length){const {data}=await db.from('ost_custom').select('*').in('id',own);(data||[]).forEach(c=>out.push(custom(c)))}
+  return out;
+}
 async function admin(tab='Отметки'){
   const n=seq;
   if(!isAdmin()){out.innerHTML='<p>Доступ только для администратора.</p>';return}
@@ -210,6 +236,8 @@ async function ost(a,box){
     let marks=marksDb;
     const added=await lookup(over.filter(o=>o.action==='add').map(o=>o.track)), hidden=new Set(over.filter(o=>o.action==='hide').map(o=>o.track));
     added.forEach(t=>{if(!own.some(x=>x.trackId===t.trackId))own.push(t)});
+    const mineAdded=await db.from('ost_custom').select('*').eq('anime',a.id);
+    (mineAdded.data||[]).forEach(c=>own.push(custom(c)));
     const have=new Set(own.map(t=>t.trackId)), extra=[...new Set(marks.filter(m=>m.anime===a.id&&!have.has(m.track)).map(m=>m.track))];
     let all=own;
     if(extra.length)all=[...own,...await lookup(extra)];
@@ -222,7 +250,7 @@ async function ost(a,box){
       for(const id in c)if(c[id]>=MOVE&&c[id]>score){best=Number(id);score=c[id]}
       return best;
     };
-    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(user?'':'<p><small>Чтобы голосовать, войди через Google.</small></p>')+(isAdmin()?'<input id="am" placeholder="Админ: найти трек и добавить"><button class="s" id="ab">Найти</button><div id="ar"></div>':'')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div class="chips"><button class="s on" data-view="t">Треки</button><button class="s" data-view="e">По сериям</button></div><div id="l"></div>';
+    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(user?'':'<p><small>Чтобы голосовать, войди через Google.</small></p>')+(isAdmin()?'<input id="am" placeholder="Админ: найти трек и добавить"><button class="s" id="ab">Найти</button><div id="ar"></div><p><small>Нет нигде? Добавь вручную:</small></p><input id="cn" placeholder="Название"><input id="ca" placeholder="Исполнитель"><input id="cu" placeholder="Ссылка на полную версию (https://…)"><button class="s" id="cb">Добавить по ссылке</button>':'')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div class="chips"><button class="s on" data-view="t">Треки</button><button class="s" data-view="e">По сериям</button></div><div id="l"></div>';
     let view='t';
     box.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;box.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x===b));draw()});
     const stats=t=>{const m=marks.filter(m=>m.track===t.trackId&&m.anime===a.id&&m.ep),total=new Set(m.map(x=>x.user_id)).size,c={};m.forEach(x=>c[x.ep]=(c[x.ep]||0)+1);return Object.entries(c).map(([ep,v])=>({ep:Number(ep),v,pct:Math.round(v/total*100),hi:total>=3&&v/total>=.5})).sort((x,y)=>y.v-x.v)};
@@ -234,7 +262,7 @@ async function ost(a,box){
       const shown=all.filter(t=>home(t)===a.id&&flat(t.trackName+' '+t.artistName).includes(q)).sort((x,y)=>ups(y)-ups(x));
       l.innerHTML=shown.map(t=>{
         const tags=stats(t).map(x=>`<span class="ep${x.hi?' hi':''}">${epName(x.ep)} · ${x.hi?'скорее всего':'возможно'} ${x.pct}%</span>`).join('');
-        return `<div class="c"><b>${esc(t.trackName)}</b> · <a href="#n${encodeURIComponent(t.artistName.split(/,| & | feat/i)[0].trim())}">${esc(t.artistName)}</a><br><small>${esc(t.collectionName)}</small><br>${tags?tags+'<br>':''}${mineOf(t).some(m=>m.ep)?'<small>Твои отметки: '+mineOf(t).filter(m=>m.ep).map(m=>label(seasons,m.anime+':'+m.ep)).join('; ')+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}<button class="s${mineOf(t).some(m=>!m.ep&&m.anime===a.id)?' on':''}" data-up="${t.trackId}">▲ ${ups(t)}</button><button class="s" data-add="${t.trackId}">Где играл?</button>${isAdmin()?`<button class="s" data-hide="${t.trackId}">Скрыть</button>`:''}</div>`}).join('')||'<p>Ничего не найдено.</p>';
+        return `<div class="c"><b>${esc(t.trackName)}</b> · <a href="#n${encodeURIComponent(t.artistName.split(/,| & | feat/i)[0].trim())}">${esc(t.artistName)}</a><br><small>${esc(t.collectionName)}</small><br>${tags?tags+'<br>':''}${mineOf(t).some(m=>m.ep)?'<small>Твои отметки: '+mineOf(t).filter(m=>m.ep).map(m=>label(seasons,m.anime+':'+m.ep)).join('; ')+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}<a class="s" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="${esc(t.full||'https://www.youtube.com/results?search_query='+encodeURIComponent(t.trackName+' '+t.artistName))}">Полная версия</a><button class="s${mineOf(t).some(m=>!m.ep&&m.anime===a.id)?' on':''}" data-up="${t.trackId}">▲ ${ups(t)}</button><button class="s" data-add="${t.trackId}">Где играл?</button>${isAdmin()?`<button class="s" data-hide="${t.trackId}">Скрыть</button>`:''}</div>`}).join('')||'<p>Ничего не найдено.</p>';
       if(view==='e'){
         const eps={};shown.forEach(t=>stats(t).forEach(x=>(eps[x.ep]=eps[x.ep]||[]).push({t,x})));
         l.innerHTML=Object.keys(eps).sort((x,y)=>x-y).map(ep=>`<h2>${epName(ep)}</h2>`+eps[ep].sort((p,q)=>q.x.pct-p.x.pct).map(({t,x})=>`<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br>${chip(x)}<br>${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}</div>`).join('')).join('')||'<p>Отметок по сериям пока нет.</p>';
@@ -262,10 +290,18 @@ async function ost(a,box){
         const term=box.querySelector('#am').value.trim();if(!term)return;
         const ar=box.querySelector('#ar');
         try{
-          const r=await jsonp(`https://itunes.apple.com/search?entity=song&limit=10&country=US&term=${encodeURIComponent(term)}`);
-          ar.innerHTML=r.results.map(t=>`<div class="c">${esc(t.trackName)} · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br><button class="s" data-new="${t.trackId}">Добавить</button></div>`).join('')||'<p>Не найдено.</p>';
-          ar.onclick=async e=>{const id=Number(e.target.dataset.new);if(!id)return;try{await override(id,'add');box.onclick=null;ost(a,box)}catch(err){alert(err.message)}};
+          let res=[];
+          for(const country of ['US','JP']){res=(await jsonp(`https://itunes.apple.com/search?entity=song&limit=10&country=${country}&term=${encodeURIComponent(term)}`)).results;if(res.length)break}
+          if(!res.length)res=((await dz(`search?q=${encodeURIComponent(term)}&limit=10`)).data||[]).map(t=>dzTrack(t));
+          ar.innerHTML=res.map(t=>`<div class="c">${esc(t.trackName)} · ${esc(t.artistName)}<br><small>${esc(t.collectionName)}</small><br><button class="s" data-new="${t.trackId}">Добавить</button></div>`).join('')||'<p>Не найдено.</p>';
+          const key=t=>flat(t.trackName)+'|'+flat(t.artistName);
+          ar.onclick=async e=>{const id=Number(e.target.dataset.new);if(!id)return;const nt=res.find(t=>t.trackId===id);if(all.some(t=>t.trackId===id||key(t)===key(nt))){alert('Этот трек уже есть.');return}try{await override(id,'add');box.onclick=null;ost(a,box)}catch(err){alert(err.message)}};
         }catch(err){ar.textContent=err.message}
+      };
+      box.querySelector('#cb').onclick=async()=>{
+        const v=k=>box.querySelector(k).value.trim(), row={anime:a.id,title:v('#cn'),artist:v('#ca'),url:v('#cu')};
+        if(!row.title||!row.url.startsWith('https://')){alert('Нужны название и ссылка https://');return}
+        try{await q_(db.from('ost_custom').insert(row));box.onclick=null;ost(a,box)}catch(err){alert(err.message)}
       };
       l.addEventListener('click',async e=>{const id=Number(e.target.dataset.hide);if(!id||!confirm('Скрыть трек на этой странице?'))return;try{await override(id,'hide');all=all.filter(t=>t.trackId!==id);draw()}catch(err){alert(err.message)}});
     }
