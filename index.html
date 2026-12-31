@@ -43,7 +43,7 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v17</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v18</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -290,10 +290,10 @@ const artists=t=>[...new Set((t.song?.staff||[]).filter(p=>p.role==='Performance
 const song=t=>t.song?.title?.native||t.song?.title?.romaji||'Без названия';
 const gql=async(query,variables)=>{const h='graphql.animethemes.moe';let r;try{r=await fetch(AT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})})}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);const j=await r.json();if(j.errors)throw Error(h+': '+j.errors[0].message);return j.data};
 async function themeAudio(malId){
-  const u='https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=MyAnimeList&filter[external_id]='+encodeURIComponent(malId)+'&include=animethemes.animethemeentries.videos.audio';
+  const data=await gql(`query($id:[Int!]){filterAnimeByExternalSite(site:MAL,id:$id){themes{slug entries{videos{nodes{audio{link}}}}}}}`,{id:[malId]});
   const map={};
-  for(const theme of (await get(u)).anime?.[0]?.animethemes||[]){
-    const link=(theme.animethemeentries||[]).flatMap(e=>e.videos||[]).find(v=>v.audio?.link)?.audio.link;
+  for(const theme of data.filterAnimeByExternalSite?.[0]?.themes||[]){
+    const link=(theme.entries||[]).flatMap(e=>e.videos?.nodes||[]).find(v=>v.audio?.link)?.audio.link;
     if(link)map[theme.slug]=link;
   }
   return map;
@@ -336,17 +336,17 @@ async function page(id){
   const n=++seq;
   out.innerHTML='<p>Загружаю…</p>';
   try{
-    let err='';
+    let err='',audioErr='';
     const a=await get(`${SH}/api/animes/${id}`);
     const [t,audioMap]=await Promise.all([
       gql(`query($id:[Int!]){filterAnimeByExternalSite(site:MAL,id:$id){themes{type slug ${SONG} entries{episodes}}}}`,{id:[Number(id)]}).catch(e=>{err=e.message;return {}}),
-      themeAudio(Number(id)).catch(e=>{console.warn('AnimeThemes audio:',e);return {}})
+      themeAudio(Number(id)).catch(e=>{audioErr=e.message;return {}})
     ]);
     if(n!==seq)return;
     const themes=t.filterAnimeByExternalSite?.[0]?.themes||[];
     const list=type=>themes.filter(x=>x.type===type).map(x=>{
       const ep=x.entries?.map(v=>v.episodes).filter(Boolean).join(', ');
-      return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview)}).join('')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
+      return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview)}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
     const data={OP:list('OP'),ED:list('ED'),OST:'<div id="ost"></div>'};
     const draw=tab=>{
       out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2>${esc(a.russian||a.name)}</h2><small>${esc(a.name)}</small>${a.franchise?'<br><button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
