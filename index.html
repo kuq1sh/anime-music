@@ -49,12 +49,16 @@ main.wide{max-width:1040px}main.wide #q{max-width:560px}
 .news a{display:flex;justify-content:space-between;gap:10px;align-items:center;height:60px;padding:0 12px;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}
 .news a:last-child{border:0}.news b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.news small{flex:none}
 textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}
+.t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;overflow-wrap:anywhere}.f>div{min-width:0}
+.card span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sn button{margin:0}
+#mal{color:var(--acc);margin:4px 0}
 </style></head><body><main>
 <div id="auth" style="text-align:right;min-height:34px"></div>
 <h1><a href="#home">Аниме-музыка</a></h1>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v26</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v27</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -364,15 +368,38 @@ let seq=0,timer;
 
 const SEASONS=['winter','spring','summer','fall'], SNAME=['Зима','Весна','Лето','Осень'];
 let tabSearch='all', found=null;
+let pick_=null;
+const curSeason=()=>{const d=new Date();return {y:d.getFullYear(),i:Math.floor(d.getMonth()/3)}};
+const shift=(x,n)=>{const v=x.y*4+x.i+n;return {y:Math.floor(v/4),i:v%4}};
 async function season(box){
-  const d=new Date();let y=d.getFullYear(),i=Math.floor(d.getMonth()/3);
+  const load=(x,page)=>get(`${SH}/api/animes?limit=30&page=${page}&order=popularity&season=${SEASONS[x.i]}_${x.y}`);
+  const card=a=>`<a class="card" href="#a${a.id}" title="${esc(a.russian||a.name)}"><img loading="lazy" alt="" src="${esc(SH+a.image.original)}"><span>${esc(a.russian||a.name)}</span></a>`;
+  const token=box.token=(box.token||0)+1;
   try{
-    const load=()=>get(`${SH}/api/animes?limit=30&order=popularity&season=${SEASONS[i]}_${y}`);
-    let list=await load();
-    if(list.length<8){i=(i+3)%4;if(i===3)y--;list=await load()}
-    box.innerHTML=`<h2>${SNAME[i]} ${y}</h2><div class="grid">${list.map(a=>`<a class="card" href="#a${a.id}"><img loading="lazy" alt="" src="${esc(SH+a.image.original)}">${esc(a.russian||a.name)}</a>`).join('')}</div>`;
+    let x=pick_||curSeason(), list=await load(x,1);
+    if(!pick_&&list.length<8){x=shift(x,-1);list=await load(x,1)}
+    if(token!==box.token)return;
+    box.innerHTML=`<div class="sn"><button class="s" data-n="-1" aria-label="Предыдущий сезон">←</button><h2>${SNAME[x.i]} ${x.y}</h2><button class="s" data-n="1" aria-label="Следующий сезон">→</button>${pick_?'<button class="s" data-n="0">Текущий</button>':''}</div><div class="grid">${list.slice(0,30).map(card).join('')||'<p>Пока пусто.</p>'}</div><button class="s" id="more">Показать ещё</button>`;
+    box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.n);pick_=n?shift(x,n):null;season(box)});
+    const more=box.querySelector('#more'), grid=box.querySelector('.grid'), seen=new Set(list.map(a=>a.id));let page=1;
+    more.hidden=list.length<30;
+    more.onclick=async()=>{more.disabled=true;try{const next=await load(x,++page);grid.insertAdjacentHTML('beforeend',next.slice(0,30).filter(a=>!seen.has(a.id)&&seen.add(a.id)).map(card).join(''));more.hidden=next.length<30}catch(e){page--;alert(e.message)}more.disabled=false};
   }catch(e){box.innerHTML='<p>'+esc(e.message)+'</p>'}
 }
+async function ostSearch(term){
+  const ok=t=>t.previewUrl&&/soundtrack|\bost\b|サウンドトラック/i.test(t.collectionName)&&!/cover|piano|lo-?fi|tribute|music box/i.test(t.collectionName+t.artistName)&&flat(t.trackName).includes(flat(term));
+  let list=[];
+  for(const country of ['US','JP']){list=(await jsonp(`https://itunes.apple.com/search?entity=song&attribute=songTerm&limit=100&country=${country}&term=${encodeURIComponent(term)}`)).results.filter(ok);if(list.length)break}
+  if(!list.length)list=((await dz(`search?q=${encodeURIComponent(term)}&limit=50`).catch(()=>({}))).data||[]).map(t=>dzTrack(t)).filter(ok);
+  const own=await db.from('ost_custom').select('*').ilike('title','%'+term.replace(/[%_]/g,'')+'%');
+  list.push(...(own.data||[]).map(c=>({...custom(c),anime:c.anime})));
+  const link={};
+  if(list.length){const m=await db.from('ost_marks').select('anime,src,track').in('track',list.map(t=>t.trackId));(m.data||[]).forEach(x=>link[x.track]=x.src||x.anime)}
+  list.forEach(t=>t.anime=t.anime||link[t.trackId]);
+  const rank=t=>(t.anime?4:0)+(flat(t.trackName)===flat(term)?2:0)+(/anime/i.test(t.primaryGenreName||'')?1:0);
+  return list.sort((a,b)=>rank(b)-rank(a)).slice(0,20);
+}
+const ostRow=t=>`<div class="c"><b>${esc(t.trackName)}</b> · <a href="#n${encodeURIComponent(t.artistName.split(/,| & | feat/i)[0].trim())}">${esc(t.artistName)}</a><br><small>${esc(t.collectionName)}</small><br>${t.previewUrl?`<button class="s" data-theme-audio="${esc(t.previewUrl)}" data-title="${esc(t.trackName)}" data-artist="${esc(t.artistName)}" data-poster="${esc(t.artworkUrl100||'')}">▶ Слушать</button>`:''}${t.anime?`<a href="#a${t.anime}/OST">К аниме</a>`:''}</div>`;
 const photo=(a,cls='')=>{const im=a.imagesV2||[],x=im.find(v=>v.facet==='LARGE_COVER')||im[0];return x?`<img class="av ${cls}" alt="" src="${esc(x.link)}">`:`<span class="av ${cls}"></span>`};
 function home(){
   out.innerHTML='<input id="q" placeholder="Аниме, трек или исполнитель" aria-label="Поиск"><div id="res"></div><div id="news"></div><div id="season"><p><small>Загружаю сезон…</small></p></div>';
@@ -389,13 +416,15 @@ async function search(){
   const r=await Promise.allSettled([
     get(`${SH}/api/animes?limit=20&search=${encodeURIComponent(s)}`),
     gql(`query($q:String!){search(search:$q,first:15){themes{data{slug ${SONG} anime{title{romaji} resourcesV2{site externalId}}}}}}`,{q:s}),
-    gql(`query($q:String!){search(search:$q,first:12){artists{data{slug name{main} imagesV2{link facet}}}}}`,{q:s})
+    gql(`query($q:String!){search(search:$q,first:12){artists{data{slug name{main} imagesV2{link facet}}}}}`,{q:s}),
+    ostSearch(s)
   ]);
   if(n!==seq)return;
   const val=(i,f)=>r[i].status==='fulfilled'?{list:f(r[i].value)}:{list:[],err:r[i].reason.message};
   found=[
     ['anime','Аниме',val(0,v=>v.map(x=>`<a class="c f" href="#a${x.id}">${poster(x)}<span><b>${esc(x.russian||x.name)}</b><br><small>${esc(x.name)}</small></span></a>`))],
     ['tracks','Треки',val(1,v=>(v.search?.themes?.data||[]).map(x=>{const id=malId(x.anime);return id?`<a class="c" href="#a${id}${tabOf(x.slug)}"><span><b>${esc(song(x))}</b> · ${esc(artists(x))}<br><small>${sub(x)?esc(sub(x))+' · ':''}${esc(x.slug)} · ${esc(x.anime.title?.romaji)}</small></span></a>`:''}).filter(Boolean))],
+    ['ost','OST',val(3,v=>v.map(ostRow))],
     ['artists','Исполнители',val(2,v=>(v.search?.artists?.data||[]).map(x=>`<a class="c f" href="#r${encodeURIComponent(x.slug)}">${photo(x)}<b>${esc(x.name.main)}</b></a>`))]
   ];
   results();
@@ -509,12 +538,14 @@ async function page(id,tab='OP'){
       return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview,performers(x))}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
     const data={OP:list('OP'),ED:list('ED'),OST:'<div id="ost"></div>'};
     const draw=tab=>{
-      out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2>${esc(a.russian||a.name)}</h2><small>${esc(a.name)}</small>${a.franchise?'<br><button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
+      out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2 class="t" title="${esc(a.russian||a.name)}" onclick="this.classList.toggle('t')">${esc(a.russian||a.name)}</h2><small class="t" onclick="this.classList.toggle('t')">${esc(a.name)}</small><div id="mal"></div>${a.franchise?'<button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
       const rb=document.getElementById('rel');if(rb)rb.onclick=()=>related(a);
       out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>draw(b.textContent));
       if(tab==='OST')ost(a,document.getElementById('ost'));else sync();
     };
     draw(tab);
+    const mal=document.getElementById('mal'), put=(v,from)=>{if(mal&&Number(v))mal.textContent='★ '+v+' '+from};
+    get(`https://api.jikan.moe/v4/anime/${id}`).then(r=>{if(!r.data?.score)throw 0;put(r.data.score,'MAL')}).catch(()=>put(a.score,'Shikimori'));
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
 function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;document.querySelector('main').className=location.hash.length<2||location.hash==='#home'?'wide':'';const m=location.hash.match(/^#a(\d+)(?:\/(ED|OST))?$/);m?page(m[1],m[2]):location.hash.startsWith('#w')?newsPage(location.hash.slice(2)):location.hash.startsWith('#n')?composer(decodeURIComponent(location.hash.slice(2))):location.hash.startsWith('#r')?artist(decodeURIComponent(location.hash.slice(2))):location.hash==='#admin'?admin():home();scrollTo(0,0)}
