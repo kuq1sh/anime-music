@@ -53,12 +53,17 @@ textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px sol
 .card span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sn button{margin:0}
 #mal{color:var(--acc);margin:4px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}.top h1{margin:0;font-size:1.25rem;white-space:nowrap}
+#auth{display:flex;align-items:center;gap:8px;font-size:.9rem}#auth .s{margin:0}
+.adm{margin-bottom:10px}.adm summary{display:inline-block;list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:4px;padding:8px 14px}.adm input{margin-bottom:6px}
+.news{max-height:122px}.news a{min-height:36px;font-size:.9rem}
+.sn{justify-content:space-between;flex-wrap:nowrap}.sn h2{text-align:center;margin:0}.now{text-align:center}.sn+*{margin-top:12px}
+.card{position:relative}.card i{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.75);color:#fff;font-style:normal;font-size:.75rem;padding:2px 6px;border-radius:4px}
 </style></head><body><main>
-<div id="auth" style="text-align:right;min-height:34px"></div>
-<h1><a href="#home">Аниме-музыка</a></h1>
+<div class="top"><h1><a href="#home">Аниме-музыка</a></h1><div id="auth"></div></div>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v27</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v29</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
@@ -254,7 +259,7 @@ async function ost(a,box){
       for(const id in c)if(c[id]>=MOVE&&c[id]>score){best=Number(id);score=c[id]}
       return best;
     };
-    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(user?'':'<p><small>Чтобы голосовать, войди через Google.</small></p>')+(isAdmin()?'<input id="am" placeholder="Админ: найти трек и добавить"><button class="s" id="ab">Найти</button><div id="ar"></div><p><small>Нет нигде? Добавь вручную:</small></p><input id="cn" placeholder="Название"><input id="ca" placeholder="Исполнитель"><input id="cu" placeholder="Ссылка на полную версию (https://…)"><button class="s" id="cb">Добавить по ссылке</button>':'')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div class="chips"><button class="s on" data-view="t">Треки</button><button class="s" data-view="e">По сериям</button></div><div id="l"></div>';
+    box.innerHTML=(warn?'<p>'+esc(warn)+'</p>':'')+(user?'':'<p><small>Чтобы голосовать, войди через Google.</small></p>')+(isAdmin()?'<details class="adm"><summary class="s">Добавить трек</summary><input id="am" placeholder="Админ: найти трек и добавить"><button class="s" id="ab">Найти</button><div id="ar"></div><p><small>Нет нигде? Добавь вручную:</small></p><input id="cn" placeholder="Название"><input id="ca" placeholder="Исполнитель"><input id="cu" placeholder="Ссылка на полную версию (https://…)"><button class="s" id="cb">Добавить по ссылке</button></details>':'')+'<input id="f" placeholder="Название или исполнитель" aria-label="Поиск по саундтреку"><div class="chips"><button class="s on" data-view="t">Треки</button><button class="s" data-view="e">По сериям</button></div><div id="l"></div>';
     let view='t';
     box.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;box.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x===b));draw()});
     const stats=t=>{const m=marks.filter(m=>m.track===t.trackId&&m.anime===a.id&&m.ep),total=new Set(m.map(x=>x.user_id)).size,c={};m.forEach(x=>c[x.ep]=(c[x.ep]||0)+1);return Object.entries(c).map(([ep,v])=>({ep:Number(ep),v,pct:Math.round(v/total*100),hi:total>=3&&v/total>=.5})).sort((x,y)=>y.v-x.v)};
@@ -373,13 +378,13 @@ const curSeason=()=>{const d=new Date();return {y:d.getFullYear(),i:Math.floor(d
 const shift=(x,n)=>{const v=x.y*4+x.i+n;return {y:Math.floor(v/4),i:v%4}};
 async function season(box){
   const load=(x,page)=>get(`${SH}/api/animes?limit=30&page=${page}&order=popularity&season=${SEASONS[x.i]}_${x.y}`);
-  const card=a=>`<a class="card" href="#a${a.id}" title="${esc(a.russian||a.name)}"><img loading="lazy" alt="" src="${esc(SH+a.image.original)}"><span>${esc(a.russian||a.name)}</span></a>`;
+  const card=a=>`<a class="card" href="#a${a.id}" title="${esc(a.russian||a.name)}"><img loading="lazy" alt="" src="${esc(SH+a.image.original)}">${Number(a.score)?`<i>★ ${esc(a.score)}</i>`:''}<span>${esc(a.russian||a.name)}</span></a>`;
   const token=box.token=(box.token||0)+1;
   try{
     let x=pick_||curSeason(), list=await load(x,1);
     if(!pick_&&list.length<8){x=shift(x,-1);list=await load(x,1)}
     if(token!==box.token)return;
-    box.innerHTML=`<div class="sn"><button class="s" data-n="-1" aria-label="Предыдущий сезон">←</button><h2>${SNAME[x.i]} ${x.y}</h2><button class="s" data-n="1" aria-label="Следующий сезон">→</button>${pick_?'<button class="s" data-n="0">Текущий</button>':''}</div><div class="grid">${list.slice(0,30).map(card).join('')||'<p>Пока пусто.</p>'}</div><button class="s" id="more">Показать ещё</button>`;
+    box.innerHTML=`<div class="sn"><button class="s" data-n="-1" aria-label="Предыдущий сезон">←</button><h2>${SNAME[x.i]} ${x.y}</h2><button class="s" data-n="1" aria-label="Следующий сезон">→</button></div>${pick_?'<div class="now"><button class="s" data-n="0">К текущему сезону</button></div>':''}<div class="grid">${list.slice(0,30).map(card).join('')||'<p>Пока пусто.</p>'}</div><button class="s" id="more">Показать ещё</button>`;
     box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.n);pick_=n?shift(x,n):null;season(box)});
     const more=box.querySelector('#more'), grid=box.querySelector('.grid'), seen=new Set(list.map(a=>a.id));let page=1;
     more.hidden=list.length<30;
@@ -537,15 +542,15 @@ async function page(id,tab='OP'){
       const ep=x.entries?.map(v=>v.episodes).filter(Boolean).join(', ');
       return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview,performers(x))}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
     const data={OP:list('OP'),ED:list('ED'),OST:'<div id="ost"></div>'};
+    let rating=Number(a.score)?'★ '+a.score+' Shikimori':'';
     const draw=tab=>{
-      out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2 class="t" title="${esc(a.russian||a.name)}" onclick="this.classList.toggle('t')">${esc(a.russian||a.name)}</h2><small class="t" onclick="this.classList.toggle('t')">${esc(a.name)}</small><div id="mal"></div>${a.franchise?'<button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
+      out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2 class="t" title="${esc(a.russian||a.name)}" onclick="this.classList.toggle('t')">${esc(a.russian||a.name)}</h2><small class="t" onclick="this.classList.toggle('t')">${esc(a.name)}</small><div id="mal">${esc(rating)}</div>${a.franchise?'<button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
       const rb=document.getElementById('rel');if(rb)rb.onclick=()=>related(a);
       out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>draw(b.textContent));
       if(tab==='OST')ost(a,document.getElementById('ost'));else sync();
     };
     draw(tab);
-    const mal=document.getElementById('mal'), put=(v,from)=>{if(mal&&Number(v))mal.textContent='★ '+v+' '+from};
-    get(`https://api.jikan.moe/v4/anime/${id}`).then(r=>{if(!r.data?.score)throw 0;put(r.data.score,'MAL')}).catch(()=>put(a.score,'Shikimori'));
+    get(`https://api.jikan.moe/v4/anime/${id}`).then(r=>{if(!r.data?.score||n!==seq)return;rating='★ '+r.data.score+' MAL';const el=document.getElementById('mal');if(el)el.textContent=rating}).catch(()=>{});
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
 function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;document.querySelector('main').className=location.hash.length<2||location.hash==='#home'?'wide':'';const m=location.hash.match(/^#a(\d+)(?:\/(ED|OST))?$/);m?page(m[1],m[2]):location.hash.startsWith('#w')?newsPage(location.hash.slice(2)):location.hash.startsWith('#n')?composer(decodeURIComponent(location.hash.slice(2))):location.hash.startsWith('#r')?artist(decodeURIComponent(location.hash.slice(2))):location.hash==='#admin'?admin():home();scrollTo(0,0)}
