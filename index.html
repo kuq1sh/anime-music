@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
-<title>Аниме-музыка · v42</title>
+<title>Аниме-музыка · v44</title>
 <meta name="claude:search" content="Прототип поиска музыки из аниме на примере «Человека-бензопилы»: опенинг и эндинги по сериям и обратный поиск аниме по названию трека или исполнителю. Тёмное оформление в тёплых приглушённых тонах, списки треков в духе буклета пластинки.">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -115,7 +115,7 @@ textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px sol
 <div class="top"><h1><a href="#home">Аниме-музыка</a></h1><button class="s" id="lang" aria-label="Language"></button><div id="auth"></div></div>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v42</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v44</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const EN=(()=>{try{return localStorage.lang==='en'}catch(e){return false}})();
@@ -429,7 +429,31 @@ async function ost(a,box){
   }catch(e){box.innerHTML='<p>'+esc(e.message)+'</p>'}
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const get=async u=>{const h=new URL(u).host;let r;try{r=await fetch(u)}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);return r.json()};
+let shikimoriQueue=Promise.resolve(),shikimoriNextAt=0;
+const waitMs=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const get=async u=>{
+  const h=new URL(u).host;
+  const request=async()=>{let r;try{r=await fetch(u)}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);return r.json()};
+  if(h!=='shikimori.io')return request();
+  const task=shikimoriQueue.then(async()=>{
+    for(let attempt=0;attempt<5;attempt++){
+      const pause=Math.max(0,shikimoriNextAt-Date.now());if(pause)await waitMs(pause);
+      let r;try{r=await fetch(u)}catch(e){throw Error(h+': запрос заблокирован или нет связи')}
+      if(r.status===429){
+        const header=Number(r.headers.get('Retry-After'));
+        const delay=Number.isFinite(header)&&header>0?Math.min(30000,header*1000):Math.min(30000,1500*Math.pow(2,attempt));
+        shikimoriNextAt=Date.now()+delay;
+        if(attempt===4)throw Error(h+': код 429 (лимит запросов; повторные попытки не помогли)');
+        continue;
+      }
+      shikimoriNextAt=Date.now()+900;
+      if(!r.ok)throw Error(h+': код '+r.status);
+      return r.json();
+    }
+  });
+  shikimoriQueue=task.catch(()=>{});
+  return task;
+};
 const artists=t=>[...new Set((t.song?.staff||[]).filter(p=>p.role==='Performance'||/feat/i.test(p.role)).map(p=>p.alias||p.artist?.name?.main).filter(Boolean))].join(', ');
 const song=t=>t.song?.title?.native||t.song?.title?.romaji||'Без названия';
 const gql=async(query,variables)=>{const h='graphql.animethemes.moe';let r;try{r=await fetch(AT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})})}catch(e){throw Error(h+': запрос заблокирован или нет связи')}if(!r.ok)throw Error(h+': код '+r.status);const j=await r.json();if(j.errors)throw Error(h+': '+j.errors[0].message);return j.data};
@@ -563,7 +587,7 @@ async function modeFetchTracks(state,needed,seenAnime,cursor,progress,oneTrackPe
           let eligible=await modeThemesForAnime(a,state);
           if(oneTrackPerAnime&&eligible.length>1)eligible=[eligible[Math.floor(Math.random()*eligible.length)]];
           for(const t of eligible){if(tracks.length<needed)tracks.push(t)}
-        }catch(e){}
+        }catch(e){if(/код 429/.test(e?.message||''))throw e}
         checked++;
         progress(`Проверено новых аниме: ${checked} · найдено треков: ${tracks.length}/${needed}`);
       }
@@ -601,7 +625,7 @@ function modeSettings(kind){
       ${isQuiz?`<section class="mode-section"><h3>Количество вопросов</h3><div class="mode-count">${countButtons()}</div>${state.customCount?`<input class="mode-custom-count" id="mode-custom-value" type="number" min="1" max="50" value="${esc(state.customCount)}" placeholder="От 1 до 50">`:''}<p class="mode-note">Собственное значение — от 1 до 50. От одного аниме в квиз попадёт максимум один случайный OP или ED.</p></section>`:''}
       <div class="mode-summary" id="mode-summary"></div><div class="mode-status" id="mode-status" aria-live="polite"></div>
       <button class="mode-primary" id="mode-start">${isQuiz?'Подобрать вопросы':'Подобрать треки и запустить радио'}</button>
-      <p class="mode-beta">v43 · тестовый режим. Треки загружаются из Shikimori и AnimeThemes; в выборку попадают только OP/ED с найденной аудиоссылкой.</p>
+      <p class="mode-beta">v44 · тестовый режим. Запросы к Shikimori выполняются с паузой и автоматическими повторами при ограничении 429.</p>
     </div>`;
     out.querySelectorAll('[data-genre]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.genre);state.genres.has(id)?state.genres.delete(id):state.genres.add(id);draw()});
     out.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{const v=b.dataset.type;state.types.has(v)?state.types.delete(v):state.types.add(v);draw()});
