@@ -80,11 +80,13 @@ textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px sol
 .round{position:fixed;inset:0;display:grid;place-items:center;z-index:20;pointer-events:none;font-size:2rem;font-weight:700;color:var(--acc);background:rgba(0,0,0,.75);animation:rnd 1s ease both}
 @keyframes rnd{0%,100%{opacity:0}20%,75%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.tc,.round{animation:none;transition:none}}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:8px}.rh button{margin:0;white-space:nowrap}.pv{margin:8px 0}.merr{font-size:.85rem;padding:0 8px}.merr a{color:var(--acc)}
+.watch{width:min(900px,94vw);background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px}.watch video{display:block;width:100%;max-height:70vh;margin:8px 0;background:#000}.watch::backdrop{background:rgba(0,0,0,.8)}
 </style></head><body><main>
 <div class="top"><h1><a href="#home">Аниме-музыка</a></h1><button class="s" id="lang" aria-label="Language"></button><div id="auth"></div></div>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v37</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v40</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const EN=(()=>{try{return localStorage.lang==='en'}catch(e){return false}})();
@@ -94,7 +96,9 @@ Object.assign(DICT,{"🏆 Турнир треков": "🏆 Track tournament", "
 Object.assign(DICT,{"В турнир": "Add to tournament", "✓ В турнире": "✓ In tournament", "Турнир ещё не опубликован.": "The tournament isn't published yet.", "Опубликовать": "Publish", "Снять с публикации": "Unpublish", "↶ Назад": "↶ Undo", "⟳ Заново": "⟳ Restart", "2 место": "2nd place", "← К турниру": "← Back to tournament", "Трек, аниме или исполнитель": "Track, anime or artist", "Финал": "Final"});
 DICT['▶ Продолжить']='▶ Continue';
 Object.assign(DICT,{'Чтобы прогресс сохранялся в аккаунте, войди через Google.':'Sign in with Google to save progress to your account.','Прогресс не сохранился в аккаунт. Он пока только на этом устройстве.':'Progress was not saved to your account. It is only on this device for now.'});
-const RULES=[[/^У тебя есть незаконченный турнир на (\d+) треков\.$/,'You have an unfinished $1-track tournament.'],[/^(?:1\/(\d+) финала|Финал) · пара (\d+) из (\d+)$/,(m,a,b,c)=>(a?'Round of 1/'+a:'Final')+' · pair '+b+' of '+c],[/^🔀 Соперник/,'🔀 Opponent'],[/^1\/(\d+) финала$/,'Round of 1/$1'],[/^пара (\d+) из (\d+)$/,'pair $1 of $2'],[/^Топ-/,'Top '],[/^Список турнира:/,'Tournament list:'],[/^Список:/,'List:'],[/финала · Пара/,'final · Pair'],[/^Финал · Пара/,'Final · Pair'],[/^Нужно минимум 4 трека\. Сейчас:/,'At least 4 tracks needed. Now:'],[/^Зима (\d{4})$/,'Winter $1'],[/^Весна (\d{4})$/,'Spring $1'],[/^Лето (\d{4})$/,'Summer $1'],[/^Осень (\d{4})$/,'Autumn $1'],[/(\d+) серия/g,'Episode $1'],[/^Серии/,'Episodes'],[/скорее всего/g,'most likely'],[/возможно/g,'possibly'],[/В фильме/g,'In the movie'],[/^Не удалось загрузить данные\./,'Failed to load data.'],[/^Не удалось загрузить исполнителя\./,'Failed to load the artist.'],[/^Аудио не загрузилось:/,'Audio failed to load:'],[/^Аудио в базе не найдено ·/,'No audio in the database ·'],[/^Не получилось сохранить:/,'Could not save:'],[/^Твои отметки:/,'Your marks:'],[/^Выбрано:/,'Selected:']];
+Object.assign(DICT,{'⟳ Начать заново':'⟳ Start over','Открыть файл напрямую':'Open the file directly'});
+Object.assign(DICT,{'🎬 Смотреть':'🎬 Watch','Видео для этой темы не найдено':'No video found for this theme'});
+const RULES=[[/^Не удалось воспроизвести \(код (.+)\)\.$/,'Playback failed (code $1).'],[/^У тебя есть незаконченный турнир на (\d+) треков\.$/,'You have an unfinished $1-track tournament.'],[/^(?:1\/(\d+) финала|Финал) · пара (\d+) из (\d+)$/,(m,a,b,c)=>(a?'Round of 1/'+a:'Final')+' · pair '+b+' of '+c],[/^🔀 Соперник/,'🔀 Opponent'],[/^1\/(\d+) финала$/,'Round of 1/$1'],[/^пара (\d+) из (\d+)$/,'pair $1 of $2'],[/^Топ-/,'Top '],[/^Список турнира:/,'Tournament list:'],[/^Список:/,'List:'],[/финала · Пара/,'final · Pair'],[/^Финал · Пара/,'Final · Pair'],[/^Нужно минимум 4 трека\. Сейчас:/,'At least 4 tracks needed. Now:'],[/^Зима (\d{4})$/,'Winter $1'],[/^Весна (\d{4})$/,'Spring $1'],[/^Лето (\d{4})$/,'Summer $1'],[/^Осень (\d{4})$/,'Autumn $1'],[/(\d+) серия/g,'Episode $1'],[/^Серии/,'Episodes'],[/скорее всего/g,'most likely'],[/возможно/g,'possibly'],[/В фильме/g,'In the movie'],[/^Не удалось загрузить данные\./,'Failed to load data.'],[/^Не удалось загрузить исполнителя\./,'Failed to load the artist.'],[/^Аудио не загрузилось:/,'Audio failed to load:'],[/^Аудио в базе не найдено ·/,'No audio in the database ·'],[/^Не получилось сохранить:/,'Could not save:'],[/^Твои отметки:/,'Your marks:'],[/^Выбрано:/,'Selected:']];
 const tr=v=>{const t=String(v).trim();if(!/[А-Яа-яЁё]/.test(t))return v;return String(v).replace(t,()=>Object.hasOwn(DICT,t)?DICT[t]:RULES.reduce((x,[a,b])=>x.replace(a,b),t))};
 if(EN){
   const skip='script,style,textarea,.news b,#ad';
@@ -587,7 +591,7 @@ async function page(id,tab='OP'){
     const themes=t.filterAnimeByExternalSite?.[0]?.themes||[];
     const list=type=>themes.filter(x=>x.type===type).map(x=>{
       const ep=x.entries?.map(v=>v.episodes).filter(Boolean).join(', ');
-      return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview,performers(x)).replace(/<\/div>$/,tnBtn({anime:Number(id),name:a.russian||a.name,kind:x.slug,title:song(x),artist:artists(x)||'',poster:SH+a.image.original})+'</div>')}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
+      return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview,performers(x)).replace(/<\/div>$/,tnBtn({anime:Number(id),name:a.russian||a.name,kind:x.slug,title:song(x),artist:artists(x)||'',poster:SH+a.image.original})+`<button class="s" data-watch="${esc(JSON.stringify({anime:Number(id),kind:x.slug,title:song(x)}))}">🎬 Смотреть</button></div>`)}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
     const data={OP:list('OP'),ED:list('ED'),OST:'<div id="ost"></div>'};
     const ext=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
     const shiki=ext(SH+a.url,(Number(a.score)?'★ '+esc(a.score)+' ':'')+'Shikimori');
@@ -602,6 +606,27 @@ async function page(id,tab='OP'){
     get(`https://api.jikan.moe/v4/anime/${id}`).then(r=>{if(!r.data?.score||n!==seq)return;rating=shiki+' · '+ext('https://myanimelist.net/anime/'+id,'★ '+esc(r.data.score)+' MAL');const el=document.getElementById('mal');if(el)el.innerHTML=rating}).catch(()=>{});
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
+async function videoLink(anime,slug){
+  const d=await gql(`query($id:[Int!]){filterAnimeByExternalSite(site:MAL,id:$id){themes{slug entries{videos{nodes{link}}}}}}`,{id:[anime]});
+  const th=(d.filterAnimeByExternalSite?.[0]?.themes||[]).find(t=>t.slug===slug);
+  return (th?.entries||[]).flatMap(x=>x.videos?.nodes||[]).find(v=>v.link)?.link;
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-watch]');if(!b)return;
+  const o=JSON.parse(b.dataset.watch);b.disabled=true;
+  try{
+    const link=await videoLink(o.anime,o.kind);
+    if(!b.isConnected)return;
+    if(!link)throw Error('Видео для этой темы не найдено');
+    const d=document.createElement('dialog');d.className='watch';
+    d.innerHTML=`<b>${esc(o.title)}</b> <small>${esc(o.kind)}</small><video controls autoplay playsinline src="${esc(link)}"></video><p class="merr" hidden><a href="${esc(link)}" target="_blank" rel="noopener">Открыть файл напрямую</a></p><button class="s">Закрыть</button>`;
+    d.querySelector('video').onerror=()=>d.querySelector('.merr').hidden=false;
+    d.querySelector('button').onclick=()=>d.close();
+    d.onclose=()=>{d.querySelector('video').pause();d.remove()};
+    player.pause();document.body.append(d);d.showModal();
+  }catch(err){alert(err.message)}
+  b.disabled=false;
+});
 const tnBtn=o=>isAdmin()?`<button class="s" data-tn="${esc(JSON.stringify(o))}">В турнир</button>`:'';
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-tn]');if(!b)return;
@@ -615,9 +640,7 @@ document.addEventListener('click',async e=>{
       if(link.trim()){if(!ytId(link))throw Error('Это не ссылка на YouTube');o.media=link.trim()}
       else if(!o.media||o.deezer)throw Error('Для этого трека нужна ссылка на YouTube');
     }else{
-      const d=await gql(`query($id:[Int!]){filterAnimeByExternalSite(site:MAL,id:$id){themes{slug entries{videos{nodes{link}}}}}}`,{id:[o.anime]});
-      const th=(d.filterAnimeByExternalSite?.[0]?.themes||[]).find(t=>t.slug===o.kind);
-      o.media=(th?.entries||[]).flatMap(x=>x.videos?.nodes||[]).find(v=>v.link)?.link;
+      o.media=await videoLink(o.anime,o.kind);
       if(!o.media)throw Error('Видео для этой темы не найдено');
     }
     delete o.deezer;
@@ -625,7 +648,7 @@ document.addEventListener('click',async e=>{
   }catch(err){b.disabled=false;alert(/duplicate/i.test(err.message)?'Этот трек уже в турнире.':err.message)}
 });
 const ytId=u=>(String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/)||[])[1];
-const media=x=>ytId(x.media)?`<iframe src="https://www.youtube-nocookie.com/embed/${ytId(x.media)}" allow="encrypted-media; fullscreen" allowfullscreen title="${esc(x.title)}"></iframe>`:x.kind==='OST'?`<img src="${esc(x.poster)}" alt=""><audio controls preload="none" src="${esc(x.media)}"></audio>`:`<video controls playsinline preload="metadata" poster="${esc(x.poster)}" src="${esc(x.media)}"></video>`;
+const media=x=>ytId(x.media)?`<iframe src="https://www.youtube-nocookie.com/embed/${ytId(x.media)}" allow="encrypted-media; fullscreen" allowfullscreen title="${esc(x.title)}"></iframe>`:x.kind==='OST'?`<img src="${esc(x.poster)}" alt=""><audio controls preload="none" src="${esc(x.media)}"></audio>`:`<video controls playsinline preload="none" poster="${esc(x.poster)}" src="${esc(x.media)}"></video>`;
 let tnMap=null, tnWait=null;
 const tnKey=o=>o.anime+'|'+o.kind+'|'+o.title;
 async function tourneyAll(){
@@ -673,6 +696,12 @@ const tState={
 };
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const tHref=x=>'#a'+x.anime+(x.kind==='OST'?'/OST':tabOf(x.kind));
+const playBtn=i=>`<button data-pv="${i}" aria-label="Слушать">▶</button>`;
+document.addEventListener('error',e=>{
+  const m=e.target;if(!m.matches?.('.duel video, .duel audio'))return;
+  const box=m.closest('.tm')||m;if(box.nextElementSibling?.classList.contains('merr'))return;
+  box.insertAdjacentHTML('afterend',`<p class="merr">Не удалось воспроизвести (код ${m.error?.code||'?'}). <a href="${esc(m.src)}" target="_blank" rel="noopener">Открыть файл напрямую</a></p>`);
+},true);
 const tRow=(x,extra='')=>`<div class="tr" data-find="${esc((x.title+' '+x.name+' '+(x.artist||'')+' '+x.kind).toLowerCase())}"><img loading="lazy" src="${esc(x.poster||'')}" alt=""><div><b>${esc(x.title)}</b><small>${esc(x.name)} · ${esc(x.kind)}</small></div><a href="${tHref(x)}" aria-label="Открыть трек">↗</a>${extra}</div>`;
 async function tournament(mem){
   const n=++seq;if(!mem)out.innerHTML='<p>Загружаю…</p>';
@@ -712,11 +741,18 @@ async function tournament(mem){
     for(let k=2;k<=st.size;k*=2){
       const out_=(st.stages[k]||[]).filter(i=>!(st.stages[k/2]||[]).includes(i));
       const label=k===2?'2 место':'Топ-'+k;
-      const rows=out_.map(i=>tRow(map.get(i))).join('');
+      const rows=out_.map(i=>tRow(map.get(i),playBtn(i))).join('');
       groups+=k>32?`<details class="adm"><summary class="s">${label}</summary>${rows}</details>`:`<h2>${label}</h2>${rows}`;
     }
-    out.innerHTML=`<h2>Победитель</h2><div class="duel one"><div class="tc">${media(win)}</div></div>${tRow(win)}${groups}<button class="s" id="again">Начать заново</button>${bar}`;
-    document.getElementById('again').onclick=()=>go(null);
+    out.innerHTML=`<div class="rh"><h2>Победитель</h2><button class="s" id="again">⟳ Начать заново</button></div>${bar}<div class="duel one"><div class="tc">${media(win)}</div></div>${tRow(win)}${groups}`;
+    document.getElementById('again').onclick=restart;
+    out.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{
+      const row=b.closest('.tr'), open=row.nextElementSibling?.classList.contains('pv');
+      out.querySelectorAll('.pv').forEach(x=>x.remove());
+      if(open)return;
+      row.insertAdjacentHTML('afterend',`<div class="duel one pv">${media(map.get(Number(b.dataset.pv)))}</div>`);
+      player.pause();row.nextElementSibling.querySelector('video,audio')?.play().catch(()=>{});
+    });
   }else{
     const total=(st.cur.length+st.next.length*2)/2, pair=st.next.length+1;
     const limit={1024:5,512:4,256:3,128:2,64:2,32:1,16:1}[total*2]||0, left=limit-(st.used||0), canMix=left>0&&st.cur.length>2;
