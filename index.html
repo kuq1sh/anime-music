@@ -60,12 +60,38 @@ textarea{width:100%;padding:12px;margin-top:6px;border-radius:4px;border:1px sol
 .sn{justify-content:space-between;flex-wrap:nowrap}.sn h2{text-align:center;margin:0}.now{text-align:center}.sn+*{margin-top:12px}
 .card{position:relative}.card i{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.75);color:#fff;font-style:normal;font-size:.75rem;padding:2px 6px;border-radius:4px}
 #mal a{color:var(--acc)}.now{margin-bottom:16px}.now .s{margin-top:4px}
+#lang{margin:0 0 0 auto;padding:4px 10px;font-size:.8rem}html[lang=en] h2.t+small.t{display:none}
+.tl{display:block;text-align:center;border:1px solid var(--acc);border-radius:8px;padding:12px;margin:12px 0;color:var(--acc);text-decoration:none}
+.duel{display:grid;gap:16px}@media(min-width:700px){.duel{grid-template-columns:1fr 1fr}.duel.one{grid-template-columns:1fr}}
+.duel>div{min-width:0}.duel video,.duel iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:6px;background:#000}.duel img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:6px}.duel audio{width:100%}
 </style></head><body><main>
-<div class="top"><h1><a href="#home">Аниме-музыка</a></h1><div id="auth"></div></div>
+<div class="top"><h1><a href="#home">Аниме-музыка</a></h1><button class="s" id="lang" aria-label="Language"></button><div id="auth"></div></div>
 <div id="out"></div>
 </main>
-<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v30</div>
+<div style="position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--mut)">v32</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const EN=(()=>{try{return localStorage.lang==='en'}catch(e){return false}})();
+const nm=a=>a?(EN?a.name||a.russian:a.russian||a.name):'';
+const DICT={"Аниме-музыка": "Anime Music", "Админка": "Admin", "Выйти": "Sign out", "Войти через Google": "Sign in with Google", "Загружаю…": "Loading…", "Загружаю сезон…": "Loading season…", "Ищу…": "Searching…", "Ищу саундтрек…": "Searching for the soundtrack…", "Новости": "News", "Удалить": "Delete", "Закрепить": "Pin", "Открепить": "Unpin", "Пауза": "Pause", "❚❚ Пауза": "❚❚ Pause", "▶ Слушать": "▶ Play", "Слушать": "Play", "Перемотка": "Seek", "Закрыть": "Close", "отрывок": "preview", "Не удалось воспроизвести": "Playback failed", "аудио": "audio", "Другая часть": "Another part", "Связанные": "Related", "Связанные части": "Related titles", "Сезоны и фильмы": "Seasons and movies", "Отметь, где слышал. Повторное нажатие снимает отметку.": "Mark where you heard it. Tap again to remove the mark.", "В этом фильме": "In this movie", "В фильме": "In the movie", "Число серий неизвестно.": "Episode count unknown.", "Другой сезон или фильм": "Another season or movie", "Выбрано:": "Selected:", "Подтвердить": "Confirm", "Отмена": "Cancel", "Чтобы голосовать, войди через Google.": "Sign in with Google to vote.", "Добавить трек": "Add track", "Админ: найти трек и добавить": "Admin: find and add a track", "Найти": "Search", "Нет нигде? Добавь вручную:": "Not found anywhere? Add manually:", "Название": "Title", "Исполнитель": "Artist", "Ссылка на полную версию (https://…)": "Link to the full version (https://…)", "Добавить по ссылке": "Add by link", "Название или исполнитель": "Title or artist", "Треки": "Tracks", "По сериям": "By episode", "скорее всего": "most likely", "возможно": "possibly", "Твои отметки:": "Your marks:", "Полная версия": "Full version", "Где играл?": "Where did it play?", "Скрыть": "Hide", "Ничего не найдено.": "Nothing found.", "Отметок по сериям пока нет.": "No episode marks yet.", "голосование для этого аккаунта недоступно": "voting is unavailable for this account", "Добавить": "Add", "Не найдено.": "Not found.", "Этот трек уже есть.": "This track is already there.", "Нужны название и ссылка https://": "A title and an https:// link are required", "Скрыть трек на этой странице?": "Hide this track on this page?", "Чтобы голосовать, нужно войти через Google. Войти?": "You need to sign in with Google to vote. Sign in?", "Найти на YouTube": "Find on YouTube", "Добавлен вручную": "Added manually", "Без названия": "Untitled", "Предыдущий сезон": "Previous season", "Следующий сезон": "Next season", "К текущему сезону": "Back to current season", "Пока пусто.": "Nothing here yet.", "Показать ещё": "Show more", "К аниме": "Go to anime", "Аниме, трек или исполнитель": "Anime, track or artist", "Поиск": "Search", "Аниме": "Anime", "Исполнители": "Artists", "Исполнитель не найден.": "Artist not found.", "Саундтреки": "Soundtracks", "Привязанных к аниме пока нет.": "None linked to an anime yet.", "Другие саундтреки": "Other soundtracks", "На главную": "Home", "← На главную": "← Home", "Новость не найдена.": "News not found.", "Удалить новость?": "Delete this news post?", "нет прав на это действие": "you don't have permission to do this", "Всё": "All", "Показать все": "Show all", "на страницу аниме": "open anime page", "Треков пока нет.": "No tracks yet.", "Ошибка.": "Error.", "В базе пока нет.": "Not in the database yet."};
+Object.assign(DICT,{"🏆 Турнир треков": "🏆 Track tournament", "Турнир": "Tournament", "Выбрать": "Pick", "Победитель": "Winner", "Твой топ-8": "Your top 8", "Начать заново": "Start over", "Сколько треков участвует?": "How many tracks?", "Сбросить прогресс турнира?": "Reset tournament progress?", "Финал ·": "Final ·"});
+const RULES=[[/финала · Пара/,'final · Pair'],[/^Финал · Пара/,'Final · Pair'],[/^Нужно минимум 4 трека\. Сейчас:/,'At least 4 tracks needed. Now:'],[/^Зима (\d{4})$/,'Winter $1'],[/^Весна (\d{4})$/,'Spring $1'],[/^Лето (\d{4})$/,'Summer $1'],[/^Осень (\d{4})$/,'Autumn $1'],[/(\d+) серия/g,'Episode $1'],[/^Серии/,'Episodes'],[/скорее всего/g,'most likely'],[/возможно/g,'possibly'],[/В фильме/g,'In the movie'],[/^Не удалось загрузить данные\./,'Failed to load data.'],[/^Не удалось загрузить исполнителя\./,'Failed to load the artist.'],[/^Аудио не загрузилось:/,'Audio failed to load:'],[/^Аудио в базе не найдено ·/,'No audio in the database ·'],[/^Не получилось сохранить:/,'Could not save:'],[/^Твои отметки:/,'Your marks:'],[/^Выбрано:/,'Selected:']];
+const tr=v=>{const t=String(v).trim();if(!/[А-Яа-яЁё]/.test(t))return v;return String(v).replace(t,()=>Object.hasOwn(DICT,t)?DICT[t]:RULES.reduce((x,[a,b])=>x.replace(a,b),t))};
+if(EN){
+  const skip='script,style,textarea,.news b,#ad';
+  const fix=n=>{
+    if(location.hash==='#admin')return;
+    if(n.nodeType===3){if(n.parentElement&&!n.parentElement.closest(skip)){const v=tr(n.data);if(v!==n.data)n.data=v}return}
+    if(n.nodeType!==1||n.matches(skip))return;
+    for(const k of ['placeholder','aria-label']){const o=n.getAttribute(k);if(o&&tr(o)!==o)n.setAttribute(k,tr(o))}
+    n.childNodes.forEach(fix);
+  };
+  document.documentElement.lang='en';document.title=tr(document.title);
+  new MutationObserver(l=>l.forEach(m=>m.type==='childList'?m.addedNodes.forEach(fix):fix(m.target))).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label']});
+  const a=window.alert.bind(window),c=window.confirm.bind(window);window.alert=m=>a(tr(m));window.confirm=m=>c(tr(m));
+}
+addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('lang');b.textContent=EN?'RU':'EN';b.onclick=()=>{try{localStorage.lang=EN?'ru':'en'}catch(e){}location.reload()};if(EN){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();)if(!n.parentElement.closest('script,.news b,#ad'))n.data=tr(n.data)}});
+</script>
 <script>
 const SH='https://shikimori.io', AT='https://graphql.animethemes.moe/';
 const db=supabase.createClient('https://jqphbbzaacoiplwfigwc.supabase.co','sb_publishable_lEMDT8vdBq_VzAIJxYrXSQ_jxYynJSX',{auth:{flowType:'pkce'}});
@@ -139,7 +165,7 @@ async function admin(tab='Отметки'){
       const [an,tr]=await Promise.all([rows.length?get(`${SH}/api/animes?limit=50&ids=${[...new Set(rows.map(r=>r.anime))].slice(0,50)}`):[],lookup([...new Set(rows.map(r=>r.track))])]);
       if(n!==seq)return;
       box.innerHTML='<input id="af" placeholder="Фильтр по аниме"><div id="al"></div>'+(marks?'':'<p><small>Скрыть или добавить трек можно на вкладке OST нужного аниме.</small></p>');
-      const draw=()=>{const f=flat(af.value);al.innerHTML=rows.map(r=>{const a=an.find(x=>x.id===r.anime),name=a?a.russian||a.name:'#'+r.anime;if(!flat(name+' '+a?.name).includes(f))return '';const t=tr.find(x=>x.trackId==r.track);return item(r.id,`<b>${esc(t?.trackName||r.track)}</b><br><small>${esc(name)} · ${marks?(r.ep?'серия '+r.ep:'▲')+' · '+esc(users.find(u=>u.id===r.user_id)?.email):r.action==='hide'?'скрыт':'добавлен'}</small>`,marks?'Удалить':'Отменить')}).join('')||'<p>Пусто.</p>'};
+      const draw=()=>{const f=flat(af.value);al.innerHTML=rows.map(r=>{const a=an.find(x=>x.id===r.anime),name=a?nm(a):'#'+r.anime;if(!flat(name+' '+a?.name).includes(f))return '';const t=tr.find(x=>x.trackId==r.track);return item(r.id,`<b>${esc(t?.trackName||r.track)}</b><br><small>${esc(name)} · ${marks?(r.ep?'серия '+r.ep:'▲')+' · '+esc(users.find(u=>u.id===r.user_id)?.email):r.action==='hide'?'скрыт':'добавлен'}</small>`,marks?'Удалить':'Отменить')}).join('')||'<p>Пусто.</p>'};
       af.oninput=draw;draw();
       act(id=>q_(db.from(marks?'ost_marks':'ost_overrides').delete().eq('id',id)));
     }else if(tab==='Люди'){
@@ -200,11 +226,11 @@ async function franchise(a){
   const f=await get(`${SH}/api/animes?limit=50&order=aired_on&franchise=${encodeURIComponent(a.franchise)}`).catch(()=>[]);
   return [a,...f.filter(s=>s.id!==a.id&&['tv','movie','ova','ona','special','tv_special'].includes(s.kind)&&s.status!=='anons')];
 }
-const label=(seasons,k)=>{const [id,ep]=k.split(':'),s=seasons.find(x=>x.id==id);return esc(s?s.russian||s.name:'Другая часть')+(s?.kind==='movie'?'':', серия '+ep)};
+const label=(seasons,k)=>{const [id,ep]=k.split(':'),s=seasons.find(x=>x.id==id);return esc(s?nm(s):'Другая часть')+(s?.kind==='movie'?'':', серия '+ep)};
 async function related(a){
   const all=(await franchise(a)).sort((x,y)=>String(x.aired_on).localeCompare(String(y.aired_on)));
   const d=document.createElement('dialog');document.body.append(d);
-  d.innerHTML=`<b>Связанные части</b><div>${all.map(s=>`<button class="s w${s.id===a.id?' on':''}" data-id="${s.id}">${esc(s.russian||s.name)}${s.aired_on?' · '+s.aired_on.slice(0,4):''}</button>`).join('')}</div><button class="s">Закрыть</button>`;
+  d.innerHTML=`<b>Связанные части</b><div>${all.map(s=>`<button class="s w${s.id===a.id?' on':''}" data-id="${s.id}">${esc(nm(s))}${s.aired_on?' · '+s.aired_on.slice(0,4):''}</button>`).join('')}</div><button class="s">Закрыть</button>`;
   d.onclick=e=>{if(e.target.tagName!=='BUTTON')return;const id=e.target.dataset.id;d.close();if(id&&id!=a.id)location.hash='a'+id};
   d.onclose=()=>d.remove();d.showModal();
 }
@@ -217,8 +243,8 @@ function pick(a,seasons,before){
     const draw=()=>{
       const n=cur.kind==='movie'?1:(cur.episodes||cur.episodes_aired||0);
       d.innerHTML=(listing
-        ?`<b>Сезоны и фильмы</b><div>${seasons.map(s=>`<button class="s w" data-id="${s.id}">${esc(s.russian||s.name)}${s.aired_on?' · '+s.aired_on.slice(0,4):''}</button>`).join('')}</div>`
-        :`<b>${esc(cur.russian||cur.name)}</b><p><small>Отметь, где слышал. Повторное нажатие снимает отметку.</small></p><div>${Array.from({length:n},(_,i)=>{const k=cur.id+':'+(i+1);return `<button class="s${sel.has(k)?' on':''}" data-k="${k}">${cur.kind==='movie'?'В этом фильме':(i+1)+' серия'}</button>`}).join('')||'<small>Число серий неизвестно.</small>'}</div><hr><button class="s" data-list>Другой сезон или фильм</button>`)
+        ?`<b>Сезоны и фильмы</b><div>${seasons.map(s=>`<button class="s w" data-id="${s.id}">${esc(nm(s))}${s.aired_on?' · '+s.aired_on.slice(0,4):''}</button>`).join('')}</div>`
+        :`<b>${esc(nm(cur))}</b><p><small>Отметь, где слышал. Повторное нажатие снимает отметку.</small></p><div>${Array.from({length:n},(_,i)=>{const k=cur.id+':'+(i+1);return `<button class="s${sel.has(k)?' on':''}" data-k="${k}">${cur.kind==='movie'?'В этом фильме':(i+1)+' серия'}</button>`}).join('')||'<small>Число серий неизвестно.</small>'}</div><hr><button class="s" data-list>Другой сезон или фильм</button>`)
         +(sel.size?`<p><small>Выбрано:</small><br>${[...sel].map(k=>`<button class="s on" data-rm="${k}">${label(seasons,k)} ✕</button>`).join('')}</p>`:'')
         +'<p><button class="s on" data-ok>Подтвердить</button><button class="s" data-x>Отмена</button></p>';
     };
@@ -272,7 +298,7 @@ async function ost(a,box){
       const shown=all.filter(t=>home(t)===a.id&&flat(t.trackName+' '+t.artistName).includes(q)).sort((x,y)=>ups(y)-ups(x));
       l.innerHTML=shown.map(t=>{
         const tags=stats(t).map(x=>`<span class="ep${x.hi?' hi':''}">${epName(x.ep)} · ${x.hi?'скорее всего':'возможно'} ${x.pct}%</span>`).join('');
-        return `<div class="c"><b>${esc(t.trackName)}</b> · <a href="#n${encodeURIComponent(t.artistName.split(/,| & | feat/i)[0].trim())}">${esc(t.artistName)}</a><br><small>${esc(t.collectionName)}</small><br>${tags?tags+'<br>':''}${mineOf(t).some(m=>m.ep)?'<small>Твои отметки: '+mineOf(t).filter(m=>m.ep).map(m=>label(seasons,m.anime+':'+m.ep)).join('; ')+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}<a class="s" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="${esc(t.full||'https://www.youtube.com/results?search_query='+encodeURIComponent(t.trackName+' '+t.artistName))}">Полная версия</a><button class="s${mineOf(t).some(m=>!m.ep&&m.anime===a.id)?' on':''}" data-up="${t.trackId}">▲ ${ups(t)}</button><button class="s" data-add="${t.trackId}">Где играл?</button>${isAdmin()?`<button class="s" data-hide="${t.trackId}">Скрыть</button>`:''}</div>`}).join('')||'<p>Ничего не найдено.</p>';
+        return `<div class="c"><b>${esc(t.trackName)}</b> · <a href="#n${encodeURIComponent(t.artistName.split(/,| & | feat/i)[0].trim())}">${esc(t.artistName)}</a><br><small>${esc(t.collectionName)}</small><br>${tags?tags+'<br>':''}${mineOf(t).some(m=>m.ep)?'<small>Твои отметки: '+mineOf(t).filter(m=>m.ep).map(m=>label(seasons,m.anime+':'+m.ep)).join('; ')+'</small><br>':''}${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}<a class="s" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="${esc(t.full||'https://www.youtube.com/results?search_query='+encodeURIComponent(t.trackName+' '+t.artistName))}">Полная версия</a><button class="s${mineOf(t).some(m=>!m.ep&&m.anime===a.id)?' on':''}" data-up="${t.trackId}">▲ ${ups(t)}</button><button class="s" data-add="${t.trackId}">Где играл?</button>${tnBtn({anime:a.id,name:a.russian||a.name,kind:'OST',title:t.trackName,artist:t.artistName||'',poster:SH+a.image.original,media:t.previewUrl||'',deezer:t.trackId<0&&t.trackId>-1e12})}${isAdmin()?`<button class="s" data-hide="${t.trackId}">Скрыть</button>`:''}</div>`}).join('')||'<p>Ничего не найдено.</p>';
       if(view==='e'){
         const eps={};shown.forEach(t=>stats(t).forEach(x=>(eps[x.ep]=eps[x.ep]||[]).push({t,x})));
         l.innerHTML=Object.keys(eps).sort((x,y)=>x-y).map(ep=>`<h2>${epName(ep)}</h2>`+eps[ep].sort((p,q)=>q.x.pct-p.x.pct).map(({t,x})=>`<div class="c"><b>${esc(t.trackName)}</b> · ${esc(t.artistName)}<br>${chip(x)}<br>${t.previewUrl?`<button class="s" data-play="${esc(t.previewUrl)}">▶</button>`:''}</div>`).join('')).join('')||'<p>Отметок по сериям пока нет.</p>';
@@ -379,7 +405,7 @@ const curSeason=()=>{const d=new Date();return {y:d.getFullYear(),i:Math.floor(d
 const shift=(x,n)=>{const v=x.y*4+x.i+n;return {y:Math.floor(v/4),i:v%4}};
 async function season(box){
   const load=(x,page)=>get(`${SH}/api/animes?limit=30&page=${page}&order=popularity&season=${SEASONS[x.i]}_${x.y}`);
-  const card=a=>`<a class="card" href="#a${a.id}" title="${esc(a.russian||a.name)}"><img loading="lazy" alt="" src="${esc(SH+a.image.original)}">${Number(a.score)?`<i>★ ${esc(a.score)}</i>`:''}<span>${esc(a.russian||a.name)}</span></a>`;
+  const card=a=>`<a class="card" href="#a${a.id}" title="${esc(nm(a))}"><img loading="lazy" alt="" src="${esc(SH+a.image.original)}">${Number(a.score)?`<i>★ ${esc(a.score)}</i>`:''}<span>${esc(nm(a))}</span></a>`;
   const token=box.token=(box.token||0)+1;
   try{
     let x=pick_||curSeason(), list=await load(x,1);
@@ -408,10 +434,10 @@ async function ostSearch(term){
 const ostRow=t=>`<div class="c"><b>${esc(t.trackName)}</b> · <a href="#n${encodeURIComponent(t.artistName.split(/,| & | feat/i)[0].trim())}">${esc(t.artistName)}</a><br><small>${esc(t.collectionName)}</small><br>${t.previewUrl?`<button class="s" data-theme-audio="${esc(t.previewUrl)}" data-title="${esc(t.trackName)}" data-artist="${esc(t.artistName)}" data-poster="${esc(t.artworkUrl100||'')}">▶ Слушать</button>`:''}${t.anime?`<a href="#a${t.anime}/OST">К аниме</a>`:''}</div>`;
 const photo=(a,cls='')=>{const im=a.imagesV2||[],x=im.find(v=>v.facet==='LARGE_COVER')||im[0];return x?`<img class="av ${cls}" alt="" src="${esc(x.link)}">`:`<span class="av ${cls}"></span>`};
 function home(){
-  out.innerHTML='<input id="q" placeholder="Аниме, трек или исполнитель" aria-label="Поиск"><div id="res"></div><div id="news"></div><div id="season"><p><small>Загружаю сезон…</small></p></div>';
+  out.innerHTML='<input id="q" placeholder="Аниме, трек или исполнитель" aria-label="Поиск"><div id="res"></div><a class="tl" href="#t">🏆 Турнир треков</a><div id="news"></div><div id="season"><p><small>Загружаю сезон…</small></p></div>';
   season(document.getElementById('season'));
   const box=document.getElementById('news');
-  db.from('news').select('*').order('id',{ascending:false}).limit(50).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2><div class="news">'+data.sort((x,y)=>!!y.pinned-!!x.pinned).map(x=>`<a href="#w${x.id}"><b>${x.pinned?'📌 ':''}${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString('ru')}</small></a>`).join('')+'</div>'});
+  db.from('news').select('*').order('id',{ascending:false}).limit(50).then(({data})=>{if(data?.length)box.innerHTML='<h2>Новости</h2><div class="news">'+data.sort((x,y)=>!!y.pinned-!!x.pinned).map(x=>`<a href="#w${x.id}"><b>${x.pinned?'📌 ':''}${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString(EN?'en-GB':'ru')}</small></a>`).join('')+'</div>'});
   q.oninput=()=>{clearTimeout(timer);timer=setTimeout(search,450)};
 }
 async function search(){
@@ -428,7 +454,7 @@ async function search(){
   if(n!==seq)return;
   const val=(i,f)=>r[i].status==='fulfilled'?{list:f(r[i].value)}:{list:[],err:r[i].reason.message};
   found=[
-    ['anime','Аниме',val(0,v=>v.map(x=>`<a class="c f" href="#a${x.id}">${poster(x)}<span><b>${esc(x.russian||x.name)}</b><br><small>${esc(x.name)}</small></span></a>`))],
+    ['anime','Аниме',val(0,v=>v.map(x=>`<a class="c f" href="#a${x.id}">${poster(x)}<span><b>${esc(nm(x))}</b><br><small>${esc(x.name)}</small></span></a>`))],
     ['tracks','Треки',val(1,v=>(v.search?.themes?.data||[]).map(x=>{const id=malId(x.anime);return id?`<a class="c" href="#a${id}${tabOf(x.slug)}"><span><b>${esc(song(x))}</b> · ${esc(artists(x))}<br><small>${sub(x)?esc(sub(x))+' · ':''}${esc(x.slug)} · ${esc(x.anime.title?.romaji)}</small></span></a>`:''}).filter(Boolean))],
     ['ost','OST',val(3,v=>v.map(ostRow))],
     ['artists','Исполнители',val(2,v=>(v.search?.artists?.data||[]).map(x=>`<a class="c f" href="#r${encodeURIComponent(x.slug)}">${photo(x)}<b>${esc(x.name.main)}</b></a>`))]
@@ -467,7 +493,7 @@ async function ostBy(name,box,n){
     const info=groups.size?await get(`${SH}/api/animes?limit=50&ids=${[...groups.keys()].slice(0,50)}`).catch(()=>[]):[];
     if(n!==seq)return;
     const row=t=>`<div class="c"><b>${esc(t.trackName)}</b><br><button class="s" data-theme-audio="${esc(t.previewUrl)}" data-title="${esc(t.trackName)}" data-artist="${esc(t.artistName)}" data-poster="${esc(t.artworkUrl100||'')}">▶ Слушать</button></div>`;
-    const linked=[...groups].map(([id,l])=>{const a=info.find(v=>v.id==id);return `<h2 class="f">${a?poster(a):''}<a href="#a${id}/OST">${esc(a?.russian||a?.name||l[0].collectionName)}</a></h2>${l.map(row).join('')}`}).join('');
+    const linked=[...groups].map(([id,l])=>{const a=info.find(v=>v.id==id);return `<h2 class="f">${a?poster(a):''}<a href="#a${id}/OST">${esc(nm(a)||l[0].collectionName)}</a></h2>${l.map(row).join('')}`}).join('');
     const other=[...rest].map(([al,l])=>`<h2>${esc(al)}</h2>${l.map(row).join('')}`).join('');
     box.innerHTML='<h2>Саундтреки</h2>'+(linked||'<p><small>Привязанных к аниме пока нет.</small></p>')+(other?`<details><summary class="s">Другие саундтреки</summary>${other}</details>`:'');
     sync();
@@ -478,7 +504,7 @@ async function newsPage(id){
   const {data,error}=await db.from('news').select('*').eq('id',id);
   if(n!==seq)return;
   const x=data?.[0];
-  out.innerHTML=x?`<article><h2>${esc(x.title)}</h2><small>${new Date(x.created_at).toLocaleDateString('ru')}</small><p style="white-space:pre-wrap">${esc(x.body)}</p></article>${isAdmin()?`<p><button class="s" id="pin">${x.pinned?'Открепить':'Закрепить'}</button><button class="s" id="del">Удалить</button></p>`:''}<a href="#home">← На главную</a>`:`<p>${esc(error?.message||'Новость не найдена.')}</p>`;
+  out.innerHTML=x?`<article><h2>${esc(x.title)}</h2><small>${new Date(x.created_at).toLocaleDateString(EN?'en-GB':'ru')}</small><p style="white-space:pre-wrap">${esc(x.body)}</p></article>${isAdmin()?`<p><button class="s" id="pin">${x.pinned?'Открепить':'Закрепить'}</button><button class="s" id="del">Удалить</button></p>`:''}<a href="#home">← На главную</a>`:`<p>${esc(error?.message||'Новость не найдена.')}</p>`;
   if(!x||!isAdmin())return;
   const run=async(query,done)=>{try{if(!(await q_(query.eq('id',id).select())).length)throw Error('нет прав на это действие');done()}catch(e){alert(e.message)}};
   document.getElementById('pin').onclick=()=>run(db.from('news').update({pinned:!x.pinned}),()=>newsPage(id));
@@ -521,7 +547,7 @@ async function artist(slug){
     }
     const info=groups.size?await get(`${SH}/api/animes?limit=50&ids=${[...groups.keys()].slice(0,50)}`).catch(()=>[]):[];
     if(n!==seq)return;
-    const sectors=[...groups].map(([id,g])=>{const a=info.find(v=>v.id==id),list=[...g.rows.values()].sort((x,y)=>y.slug.startsWith('OP')-x.slug.startsWith('OP')||x.slug.localeCompare(y.slug,undefined,{numeric:true}));return `<section><h2 class="f">${a?poster(a):''}<a href="#a${id}${tabOf(list[0].slug)}">${esc(a?.russian||g.title)}</a></h2>${list.map(r=>r.html).join('')}</section>`}).join('');
+    const sectors=[...groups].map(([id,g])=>{const a=info.find(v=>v.id==id),list=[...g.rows.values()].sort((x,y)=>y.slug.startsWith('OP')-x.slug.startsWith('OP')||x.slug.localeCompare(y.slug,undefined,{numeric:true}));return `<section><h2 class="f">${a?poster(a):''}<a href="#a${id}${tabOf(list[0].slug)}">${esc(nm(a)||g.title)}</a></h2>${list.map(r=>r.html).join('')}</section>`}).join('');
     out.innerHTML=`<div class="f">${photo(x,'big')}<div><h2>${esc(x.name.main)}</h2><small>${esc(x.name.native||'')}</small></div></div>`+(sectors||'<p>Треков пока нет.</p>')+'<div id="by"></div>';
     sync();
     ostBy(x.name.main,document.getElementById('by'),n);
@@ -541,13 +567,13 @@ async function page(id,tab='OP'){
     const themes=t.filterAnimeByExternalSite?.[0]?.themes||[];
     const list=type=>themes.filter(x=>x.type===type).map(x=>{
       const ep=x.entries?.map(v=>v.episodes).filter(Boolean).join(', ');
-      return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview,performers(x))}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
+      return row(ep?'Серии '+ep:x.slug,song(x),artists(x),sub(x),audioMap[x.slug],SH+a.image.preview,performers(x)).replace(/<\/div>$/,tnBtn({anime:Number(id),name:a.russian||a.name,kind:x.slug,title:song(x),artist:artists(x)||'',poster:SH+a.image.original})+'</div>')}).join('')+(audioErr?'<p><small>Аудио не загрузилось: '+esc(audioErr)+'</small></p>':'')||(err?'<p>Ошибка. '+esc(err)+'</p>':'<p>В базе пока нет.</p>');
     const data={OP:list('OP'),ED:list('ED'),OST:'<div id="ost"></div>'};
     const ext=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
     const shiki=ext(SH+a.url,(Number(a.score)?'★ '+esc(a.score)+' ':'')+'Shikimori');
     let rating=shiki;
     const draw=tab=>{
-      out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2 class="t" title="${esc(a.russian||a.name)}" onclick="this.classList.toggle('t')">${esc(a.russian||a.name)}</h2><small class="t" onclick="this.classList.toggle('t')">${esc(a.name)}</small><div id="mal">${rating}</div>${a.franchise?'<button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
+      out.innerHTML=`<div class="f">${poster(a,'big')}<div><h2 class="t" title="${esc(nm(a))}" onclick="this.classList.toggle('t')">${esc(nm(a))}</h2><small class="t" onclick="this.classList.toggle('t')">${esc(a.name)}</small><div id="mal">${rating}</div>${a.franchise?'<button class="s" id="rel">Связанные</button>':''}</div></div><nav>${Object.keys(data).map(k=>`<button aria-pressed="${k===tab}">${k}</button>`).join('')}</nav>${data[tab]}`;
       const rb=document.getElementById('rel');if(rb)rb.onclick=()=>related(a);
       out.querySelectorAll('nav button').forEach(b=>b.onclick=()=>draw(b.textContent));
       if(tab==='OST')ost(a,document.getElementById('ost'));else sync();
@@ -556,7 +582,63 @@ async function page(id,tab='OP'){
     get(`https://api.jikan.moe/v4/anime/${id}`).then(r=>{if(!r.data?.score||n!==seq)return;rating=shiki+' · '+ext('https://myanimelist.net/anime/'+id,'★ '+esc(r.data.score)+' MAL');const el=document.getElementById('mal');if(el)el.innerHTML=rating}).catch(()=>{});
   }catch(e){if(n===seq)out.innerHTML='<p>Не удалось загрузить данные. '+esc(e.message)+'</p>'}
 }
-function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;document.querySelector('main').className=location.hash.length<2||location.hash==='#home'?'wide':'';const m=location.hash.match(/^#a(\d+)(?:\/(ED|OST))?$/);m?page(m[1],m[2]):location.hash.startsWith('#w')?newsPage(location.hash.slice(2)):location.hash.startsWith('#n')?composer(decodeURIComponent(location.hash.slice(2))):location.hash.startsWith('#r')?artist(decodeURIComponent(location.hash.slice(2))):location.hash==='#admin'?admin():home();scrollTo(0,0)}
+const tnBtn=o=>isAdmin()?`<button class="s" data-tn="${esc(JSON.stringify(o))}">В турнир</button>`:'';
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-tn]');if(!b)return;
+  const o=JSON.parse(b.dataset.tn);b.disabled=true;
+  try{
+    if(o.kind==='OST'){
+      const link=prompt('Ссылка на YouTube (АМВ или трек). Пусто: отрывок и постер.','');
+      if(link===null){b.disabled=false;return}
+      if(link.trim()){if(!ytId(link))throw Error('Это не ссылка на YouTube');o.media=link.trim()}
+      else if(!o.media||o.deezer)throw Error('Для этого трека нужна ссылка на YouTube');
+    }else{
+      const d=await gql(`query($id:[Int!]){filterAnimeByExternalSite(site:MAL,id:$id){themes{slug entries{videos{nodes{link}}}}}}`,{id:[o.anime]});
+      const th=(d.filterAnimeByExternalSite?.[0]?.themes||[]).find(t=>t.slug===o.kind);
+      o.media=(th?.entries||[]).flatMap(x=>x.videos?.nodes||[]).find(v=>v.link)?.link;
+      if(!o.media)throw Error('Видео для этой темы не найдено');
+    }
+    delete o.deezer;
+    await q_(db.from('tourney').insert(o));b.textContent='✓ В турнире';
+  }catch(err){b.disabled=false;alert(/duplicate/i.test(err.message)?'Этот трек уже в турнире.':err.message)}
+});
+const ytId=u=>(String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{11})/)||[])[1];
+const media=x=>ytId(x.media)?`<iframe src="https://www.youtube-nocookie.com/embed/${ytId(x.media)}" allow="encrypted-media; fullscreen" allowfullscreen title="${esc(x.title)}"></iframe>`:x.kind==='OST'?`<img src="${esc(x.poster)}" alt=""><audio controls preload="none" src="${esc(x.media)}"></audio>`:`<video controls playsinline preload="metadata" poster="${esc(x.poster)}" src="${esc(x.media)}"></video>`;
+const tState={get(){try{return JSON.parse(localStorage.tourney)}catch(e){return null}},set(v){try{v?localStorage.tourney=JSON.stringify(v):localStorage.removeItem('tourney')}catch(e){}}};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+async function tournament(mem){
+  const n=++seq;if(!mem)out.innerHTML='<p>Загружаю…</p>';
+  let all=mem?.all;
+  if(!all){
+    all=[];
+    for(let from=0;;from+=1000){const {data,error}=await db.from('tourney').select('*').order('id').range(from,from+999);if(n!==seq)return;if(error){out.innerHTML='<p>'+esc(error.message)+'</p>';return}all.push(...data);if(data.length<1000)break}
+  }
+  const map=new Map(all.map(x=>[x.id,x]));let st=mem?mem.st:tState.get();
+  if(st&&![...st.cur,...st.next,...st.top].every(i=>map.has(i)))st=null;
+  const go=v=>{tState.set(v);tournament({all,st:v})};
+  const admin_=isAdmin()&&all.length?`<details class="adm"><summary class="s">Список турнира: ${all.length}</summary>${all.map(x=>`<div class="c">${esc(x.title)} · <small>${esc(x.name)} · ${esc(x.kind)}</small> <button class="s" data-del="${x.id}">Удалить</button></div>`).join('')}</details>`:'';
+  const name=x=>`<b>${esc(x.title)}</b><br><a href="#a${x.anime}">${esc(x.name)}</a> <small>· ${esc(x.kind)}${x.artist?' · '+esc(x.artist):''}</small>`;
+  if(!st){
+    const sizes=[4,8,16,32,64,128,256,512,1024].filter(v=>v<=all.length);
+    out.innerHTML='<h2>Турнир</h2>'+(sizes.length?'<p>Сколько треков участвует?</p><div class="chips">'+sizes.map(v=>`<button class="s" data-size="${v}">${v}</button>`).join('')+'</div>':'<p>Нужно минимум 4 трека. Сейчас: '+all.length+'</p>')+admin_;
+    out.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{const v=Number(b.dataset.size);go({cur:shuffle(all.map(x=>x.id)).slice(0,v),next:[],top:[],size:v})});
+  }else if(!st.cur.length&&st.next.length===1){
+    out.innerHTML=`<h2>Победитель</h2><div class="duel one"><div>${media(map.get(st.next[0]))}<p>${name(map.get(st.next[0]))}</p></div></div>`+(st.top.length?'<h2>Твой топ-8</h2>'+st.top.map(i=>`<div class="c">${name(map.get(i))}</div>`).join(''):'')+'<button class="s" id="again">Начать заново</button>';
+    document.getElementById('again').onclick=()=>go(null);
+  }else{
+    const [l,r]=st.cur, left=st.cur.length+st.next.length*2, total=left/2;
+    out.innerHTML=`<h2>Турнир</h2><p><small>Этап 1/${total} · Пара ${st.next.length+1}/${total}</small></p><div class="duel">${[l,r].map(i=>`<div>${media(map.get(i))}<p>${name(map.get(i))}</p><button class="s w" data-win="${i}">Выбрать</button></div>`).join('')}</div><button class="s" id="again">Начать заново</button>${admin_}`.replace(`Этап 1/${total} · `,total===1?'Финал · ':`1/${total} финала · `);
+    out.querySelectorAll('[data-win]').forEach(b=>b.onclick=()=>{
+      const v={...st,cur:st.cur.slice(2),next:[...st.next,Number(b.dataset.win)]};
+      if(!v.cur.length&&v.next.length>1){v.cur=shuffle(v.next);v.next=[];if(v.cur.length===8)v.top=[...v.cur]}
+      go(v);scrollTo(0,0);
+    });
+    document.getElementById('again').onclick=()=>{if(confirm('Сбросить прогресс турнира?'))go(null)};
+  }
+  out.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Удалить из турнира?'))return;try{await q_(db.from('tourney').delete().eq('id',Number(b.dataset.del)));tournament()}catch(e){alert(e.message)}});
+}
+document.addEventListener('play',e=>{if(!e.target.closest?.('.duel'))return;player.pause();document.querySelectorAll('.duel video,.duel audio').forEach(m=>m!==e.target&&m.pause())},true);
+function route(){document.querySelectorAll('dialog').forEach(d=>d.remove());seq++;document.querySelector('main').className=location.hash.length<2||location.hash==='#home'||location.hash==='#t'?'wide':'';const m=location.hash.match(/^#a(\d+)(?:\/(ED|OST))?$/);m?page(m[1],m[2]):location.hash.startsWith('#w')?newsPage(location.hash.slice(2)):location.hash.startsWith('#n')?composer(decodeURIComponent(location.hash.slice(2))):location.hash.startsWith('#r')?artist(decodeURIComponent(location.hash.slice(2))):location.hash==='#admin'?admin():location.hash==='#t'?tournament():home();scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-theme-audio]');if(!b)return;playTheme(b.dataset.themeAudio,b.dataset.title,b.dataset.artist,b.dataset.poster)});
 addEventListener('hashchange',route);
 db.auth.getSession().then(({data})=>{
